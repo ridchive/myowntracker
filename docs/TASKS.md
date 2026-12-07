@@ -16,18 +16,18 @@
 ### Layer 0: Foundation, Domain Models & Contracts
 
 #### Feature: `foundation`
-- [ ] **`p1/foundation/init-android-project`** — Inisialisasi project Native Android (Kotlin, Gradle Kotlin DSL, Jetpack Compose Material 3, Hilt, Room, Glance, Kotlinx Serialization, `java.time` desugaring jika perlu).
+- [x] **`p1/foundation/init-android-project`** — Inisialisasi project Native Android (Kotlin, Gradle Kotlin DSL, Jetpack Compose Material 3, Hilt, Room, Glance, Kotlinx Serialization, `java.time` desugaring jika perlu).
   - **Done when:** `./gradlew assembleDebug` sukses dan struktur package (`core`, `domain`, `data`, `ui`, `widget`) siap.
-- [ ] **`p1/foundation/setup-theme-and-tokens`** — Buat Material 3 Theme (Light/Dark/System) + Design Tokens warna status Habit (Hijau `>=95%`, Kuning `70–94.9%`, Merah `<70%`) dan warna Priority TickTick (`HIGH` merah, `MEDIUM` kuning, `LOW` biru, `NONE` abu-abu).
+- [x] **`p1/foundation/setup-theme-and-tokens`** — Buat Material 3 Theme (Light/Dark/System) + Design Tokens warna status Habit (Hijau `>=95%`, Kuning `70–94.9%`, Merah `<70%`) dan warna Priority TickTick (`HIGH` merah, `MEDIUM` kuning, `LOW` biru, `NONE` abu-abu).
   - **Done when:** `Theme.kt`, `Color.kt`, dan `Type.kt` tersedia dan terpakai di `MainActivity`.
-- [ ] **`p1/foundation/define-domain-models-and-contracts`** — Definisikan seluruh Domain Models (sync-ready: UUID, `createdAt`, `updatedAt`, `deletedAt`) dan interface Repository (`HabitRepository`, `TaskRepository`, `BackupRepository`) sesuai [PRD Bagian 9 & 10](./PRD.md).
+- [x] **`p1/foundation/define-domain-models-and-contracts`** — Definisikan seluruh Domain Models (sync-ready: UUID, `createdAt`, `updatedAt`, `deletedAt`) dan interface Repository (`HabitRepository`, `TaskRepository`, `BackupRepository`) sesuai [PRD Bagian 9 & 10](./PRD.md).
   - **Done when:** Semua model & interface terkompilasi bersih tanpa ketergantungan ke Room.
-- [ ] **`p1/foundation/implement-core-calculators-and-tests`** — Implementasikan pure Kotlin logic + Unit Tests:
+- [x] **`p1/foundation/implement-core-calculators-and-tests`** — Implementasikan pure Kotlin logic + Unit Tests:
   1. `DurationParser` (`jam.menit` ↔ total menit, mis. `2.30` + `1.47` = `257m` = `4j 17m`, validasi menit `00–59`).
   2. `PaceCalculator` (hitungan pekan Senin–Minggu, `full_target`, `running_target`, `pace_percentage` dengan dukungan overflow `>100%`, mapping status warna `>=95%` / `70–94.9%` / `<70%`).
   3. `RecurrenceEngine` (menghitung tanggal berikutnya untuk Daily, Weekly specific days, Monthly, Yearly, Custom).
   - **Done when:** `./gradlew testDebugUnitTest` lulus 100% mencakup seluruh edge case PRD Bagian 11.
-- [ ] **`p1/foundation/build-mock-repositories-with-seed`** — Buat `FakeHabitRepository`, `FakeTaskRepository`, dan `FakeBackupRepository` berbasis `MutableStateFlow` lengkap dengan seed data realistis (mis. *Tahajjud 3x/pekan*, *Produktif 10 jam/pekan selama 26 pekan*, *Baca Buku 300 halaman/bulan*, plus contoh Lists/Folders/Tasks/Subtasks ala TickTick) dan bind sementara via Hilt.
+- [x] **`p1/foundation/build-mock-repositories-with-seed`** — Buat `FakeHabitRepository`, `FakeTaskRepository`, dan `FakeBackupRepository` berbasis `MutableStateFlow` lengkap dengan seed data realistis (mis. *Tahajjud 3x/pekan*, *Produktif 10 jam/pekan selama 26 pekan*, *Baca Buku 300 halaman/bulan*, plus contoh Lists/Folders/Tasks/Subtasks ala TickTick) dan bind sementara via Hilt.
   - **Done when:** Semua flow UI bisa baca & mutasi data in-memory secara reaktif.
 
 ---
