@@ -37,45 +37,45 @@
 > **Aturan Layer 1:** Fokus 100% pada UI, state management, interaksi pengguna, dan kelengkapan UX terhadap `Fake*Repository`. Jangan sentuh Room DAO atau Glance Widget dulu di layer ini.
 
 #### Feature: `navigation`
-- [ ] **`p1/navigation/build-app-shell-bottom-bar`** — Buat Bottom Navigation Bar dengan 3 tab yang sepenuhnya terpisah: **`Habits`** | **`Tasks`** | **`Settings`** beserta Compose Navigation Graph.
+- [x] **`p1/navigation/build-app-shell-bottom-bar`** — Buat Bottom Navigation Bar dengan 3 tab yang sepenuhnya terpisah: **`Habits`** | **`Tasks`** | **`Settings`** beserta Compose Navigation Graph.
   - **Done when:** Pindah antar 3 tab lancar, state masing-masing tab terjaga, tanpa tab gabungan.
 
 #### Feature: `habits-overview`
-- [ ] **`p1/habits-overview/build-habit-pace-indicator-component`** — Buat komponen reusable `HabitPaceBadge` yang merender format `[ tercapai / target berjalan (xxx%) | total target ]` (atau tanpa `| total target` untuk ongoing) lengkap dengan warna teks & progress bar Hijau/Kuning/Merah dan dukungan overflow `>100%`.
+- [x] **`p1/habits-overview/build-habit-pace-indicator-component`** — Buat komponen reusable `HabitPaceBadge` yang merender format `[ tercapai / target berjalan (xxx%) | total target ]` (atau tanpa `| total target` untuk ongoing) lengkap dengan warna teks & progress bar Hijau/Kuning/Merah dan dukungan overflow `>100%`.
   - **Done when:** Komponen tampil rapi di preview untuk ketiga warna, ongoing, bounded, dan kondisi `>100%`.
-- [ ] **`p1/habits-overview/build-weekly-matrix-view`** — Buat layar utama tab `Habits` mode default **`Pekan`** (Weekly Matrix): header navigasi pekan (`< Pekan N (Sen–Min) >`, tombol `Hari Ini`, swipe/scroll pilih pekan bebas), daftar kartu habit dengan `HabitPaceBadge`, progres pekan terpilih, dan 7 sel hari (`Sen–Min`) yang bisa di-tap.
+- [x] **`p1/habits-overview/build-weekly-matrix-view`** — Buat layar utama tab `Habits` mode default **`Pekan`** (Weekly Matrix): header navigasi pekan (`< Pekan N (Sen–Min) >`, tombol `Hari Ini`, swipe/scroll pilih pekan bebas), daftar kartu habit dengan `HabitPaceBadge`, progres pekan terpilih, dan 7 sel hari (`Sen–Min`) yang bisa di-tap.
   - **Done when:** User dapat scroll ke pekan lalu/mendatang, tap sel hari `CHECKLIST` langsung toggle, dan melihat warna & angka berubah reaktif.
-- [ ] **`p1/habits-overview/build-habit-quick-input-dialog`** — Buat `HabitQuickInputDialog` (Compose Dialog) yang muncul saat tap sel hari (termasuk hari kelewat) pada habit `NUMERIC` atau `DURATION`: input angka dengan satuan kustom, atau input `Jam : Menit` / parser `2.30` + validasi error menit `>=60`, tombol simpan, tambah, dan hapus log (`0`).
+- [x] **`p1/habits-overview/build-habit-quick-input-dialog`** — Buat `HabitQuickInputDialog` (Compose Dialog) yang muncul saat tap sel hari (termasuk hari kelewat) pada habit `NUMERIC` atau `DURATION`: input angka dengan satuan kustom, atau input `Jam : Menit` / parser `2.30` + validasi error menit `>=60`, tombol simpan, tambah, dan hapus log (`0`).
   - **Done when:** Mengisi/mengedit hari kelewat memperbarui total, `running_target` %, dan sel matriks seketika.
-- [ ] **`p1/habits-overview/build-habit-create-edit-form`** — Buat layar/sheet Tambah & Edit Habit: Nama, Deskripsi, Warna/Ikon, Pilihan Tipe Input (`Checklist` | `Input Angka + Satuan Custom` | `Input Durasi Jam.Menit`), Periode (`Pekan` / `Bulan` / `Total`), Nilai Target, Opsi Target Minimal Harian, Start Date, dan Optional End Date (toggle Ongoing vs Bounded) + live preview kalkulasi `Target Penuh`.
+- [x] **`p1/habits-overview/build-habit-create-edit-form`** — Buat layar/sheet Tambah & Edit Habit: Nama, Deskripsi, Warna/Ikon, Pilihan Tipe Input (`Checklist` | `Input Angka + Satuan Custom` | `Input Durasi Jam.Menit`), Periode (`Pekan` / `Bulan` / `Total`), Nilai Target, Opsi Target Minimal Harian, Start Date, dan Optional End Date (toggle Ongoing vs Bounded) + live preview kalkulasi `Target Penuh`.
   - **Done when:** User bisa membuat, mengedit, mengarsipkan, dan menghapus habit dengan validasi form lengkap.
 
 #### Feature: `habits-zoom-and-completed`
-- [ ] **`p1/habits-zoom-and-completed/build-monthly-calendar-heatmap`** — Implementasikan mode zoom **`Bulan`** di tab `Habits`: navigasi `< Bulan Tahun >`, kalender heatmap per habit dengan gradasi intensitas warna, tap tanggal mana saja untuk toggle/edit hari yang kelewat.
+- [x] **`p1/habits-zoom-and-completed/build-monthly-calendar-heatmap`** — Implementasikan mode zoom **`Bulan`** di tab `Habits`: navigasi `< Bulan Tahun >`, kalender heatmap per habit dengan gradasi intensitas warna, tap tanggal mana saja untuk toggle/edit hari yang kelewat.
   - **Done when:** Switch dari `Pekan` ke `Bulan` mulus dan tap tanggal memanggil quick toggle / `HabitQuickInputDialog`.
-- [ ] **`p1/habits-zoom-and-completed/build-semester-and-year-heatmap`** — Implementasikan mode zoom **`Semester`** (6 bulan: Sem 1 / Sem 2) dan **`Tahun`** dengan GitHub-style contribution heatmap per habit, ringkasan capaian periode, dan tap sel tanggal untuk popup detail + tombol edit.
+- [x] **`p1/habits-zoom-and-completed/build-semester-and-year-heatmap`** — Implementasikan mode zoom **`Semester`** (6 bulan: Sem 1 / Sem 2) dan **`Tahun`** dengan GitHub-style contribution heatmap per habit, ringkasan capaian periode, dan tap sel tanggal untuk popup detail + tombol edit.
   - **Done when:** Segmented control `Pekan | Bulan | Semester | Tahun` bekerja penuh tanpa lag.
-- [ ] **`p1/habits-zoom-and-completed/build-completed-habits-summary-tab`** — Buat sub-tab **`Completed / Archived`** di dalam tab `Habits` menampilkan kartu summary lengkap (rentang tanggal, total tercapai vs target penuh, % akhir berwarna, rata-rata/pekan, pekan terbaik, mini heatmap, aksi Reopen/Duplicate/Delete).
+- [x] **`p1/habits-zoom-and-completed/build-completed-habits-summary-tab`** — Buat sub-tab **`Completed / Archived`** di dalam tab `Habits` menampilkan kartu summary lengkap (rentang tanggal, total tercapai vs target penuh, % akhir berwarna, rata-rata/pekan, pekan terbaik, mini heatmap, aksi Reopen/Duplicate/Delete).
   - **Done when:** Habit yang melewati `end_date` atau diarsipkan muncul di tab `Completed` dengan summary akurat.
 
 #### Feature: `tasks-core`
-- [ ] **`p1/tasks-core/build-tasks-drawer-and-smart-lists`** — Buat struktur layar tab `Tasks` dengan Navigation Drawer khas TickTick: Smart Lists (**Today**, **Next 7 Days**, **Inbox**, **All**, **Completed**, **Trash**) + section **Folders & Lists** (expand/collapse) + section **Tags** + tombol kelola Folder/List/Tag.
+- [x] **`p1/tasks-core/build-tasks-drawer-and-smart-lists`** — Buat struktur layar tab `Tasks` dengan Navigation Drawer khas TickTick: Smart Lists (**Today**, **Next 7 Days**, **Inbox**, **All**, **Completed**, **Trash**) + section **Folders & Lists** (expand/collapse) + section **Tags** + tombol kelola Folder/List/Tag.
   - **Done when:** Drawer membuka mulus, badge jumlah task tampil di setiap item, dan pemilihan view mengganti daftar task.
-- [ ] **`p1/tasks-core/build-task-list-views-and-priority-checkbox`** — Buat tampilan list task untuk semua Smart Lists (termasuk section **Overdue** merah di `Today`, grouping per tanggal di `Next 7 Days`, serta tombol Restore/Empty di `Trash`) dengan **checkbox lingkaran berwarna sesuai Priority** (Merah/Kuning/Biru/Abu-abu), badge subtask (`2/5`), badge tag, dan tanggal jatuh tempo.
+- [x] **`p1/tasks-core/build-task-list-views-and-priority-checkbox`** — Buat tampilan list task untuk semua Smart Lists (termasuk section **Overdue** merah di `Today`, grouping per tanggal di `Next 7 Days`, serta tombol Restore/Empty di `Trash`) dengan **checkbox lingkaran berwarna sesuai Priority** (Merah/Kuning/Biru/Abu-abu), badge subtask (`2/5`), badge tag, dan tanggal jatuh tempo.
   - **Done when:** Tap checkbox langsung mencentang task (dan pada recurring task terlihat instance berikutnya muncul), Overdue terpisah jelas.
-- [ ] **`p1/tasks-core/build-task-quick-add-sheet`** — Buat FAB `+` dan **Quick Add Bottom Sheet** ala TickTick: autofocus judul task + chip cepat untuk `Due Date`, `Priority`, `List`, `Tags`, dan `Recurring`.
+- [x] **`p1/tasks-core/build-task-quick-add-sheet`** — Buat FAB `+` dan **Quick Add Bottom Sheet** ala TickTick: autofocus judul task + chip cepat untuk `Due Date`, `Priority`, `List`, `Tags`, dan `Recurring`.
   - **Done when:** Menambah task baru dari view mana saja (default mewarisi tanggal/list view aktif) terasa cepat dalam 2–3 tap.
-- [ ] **`p1/tasks-core/build-task-sort-reorder-and-swipe`** — Implementasikan menu Sort (`Manual`, `Due Date`, `Priority`, `Title`), toggle `Show/Hide Completed`, **Drag-and-Drop manual reorder**, dan **Swipe Actions** (geser untuk Reschedule Date atau Move to Trash + Undo Snackbar).
+- [x] **`p1/tasks-core/build-task-sort-reorder-and-swipe`** — Implementasikan menu Sort (`Manual`, `Due Date`, `Priority`, `Title`), toggle `Show/Hide Completed`, **Drag-and-Drop manual reorder**, dan **Swipe Actions** (geser untuk Reschedule Date atau Move to Trash + Undo Snackbar).
   - **Done when:** Semua aksi sort, toggle completed, drag reorder, dan swipe bekerja mulus tanpa konflik gestur.
 
 #### Feature: `tasks-detail-and-org`
-- [ ] **`p1/tasks-detail-and-org/build-task-detail-and-subtasks-screen`** — Buat layar/sheet Detail Task: edit judul, catatan multiline, pilih List & Section, Due Date & Recurring Rule picker (Daily/Weekly hari tertentu/Monthly/Yearly/Custom), Priority picker, multi-Tag picker, serta **Subtasks CRUD** (tambah, centang, edit, hapus).
+- [x] **`p1/tasks-detail-and-org/build-task-detail-and-subtasks-screen`** — Buat layar/sheet Detail Task: edit judul, catatan multiline, pilih List & Section, Due Date & Recurring Rule picker (Daily/Weekly hari tertentu/Monthly/Yearly/Custom), Priority picker, multi-Tag picker, serta **Subtasks CRUD** (tambah, centang, edit, hapus).
   - **Done when:** Semua properti task & subtask dapat diubah dan langsung tercermin di list.
-- [ ] **`p1/tasks-detail-and-org/build-list-sections-folders-tags-dialogs`** — Buat dialog manajemen untuk membuat/edit/hapus **Folders**, **Lists** (nama, warna, ikon), **Sections** di dalam List (header section collapsible + tambah task per section), dan **Tags**.
+- [x] **`p1/tasks-detail-and-org/build-list-sections-folders-tags-dialogs`** — Buat dialog manajemen untuk membuat/edit/hapus **Folders**, **Lists** (nama, warna, ikon), **Sections** di dalam List (header section collapsible + tambah task per section), dan **Tags**.
   - **Done when:** Struktur Folder → List → Section dan Tag bekerja utuh ala TickTick.
 
 #### Feature: `settings-ui`
-- [ ] **`p1/settings-ui/build-settings-and-backup-screen`** — Buat layar tab `Settings`: pilihan Tema (`System` / `Light` / `Dark`), section Backup & Restore (`Export JSON` & `Import JSON` dengan dialog preview konfirmasi), serta ringkasan aturan aplikasi (Senin–Minggu, threshold warna `>=95%`).
+- [x] **`p1/settings-ui/build-settings-and-backup-screen`** — Buat layar tab `Settings`: pilihan Tema (`System` / `Light` / `Dark`), section Backup & Restore (`Export JSON` & `Import JSON` dengan dialog preview konfirmasi), serta ringkasan aturan aplikasi (Senin–Minggu, threshold warna `>=95%`).
   - **Done when:** Ganti tema langsung berefek ke seluruh UI dan alur tombol Export/Import tersambung ke `BackupRepository`.
 
 > ### ⛔ CHECKPOINT 1 — Verifikasi Layer 1 (Frontend/UI Complete dengan Mock Data)
