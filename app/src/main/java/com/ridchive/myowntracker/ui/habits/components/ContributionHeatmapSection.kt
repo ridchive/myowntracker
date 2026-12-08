@@ -1,17 +1,13 @@
 package com.ridchive.myowntracker.ui.habits.components
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronLeft
@@ -21,29 +17,20 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ridchive.myowntracker.domain.calculator.PaceCalculator
-import com.ridchive.myowntracker.domain.model.Habit
-import com.ridchive.myowntracker.domain.model.HabitLog
 import com.ridchive.myowntracker.ui.habits.HabitCardUiState
+import com.ridchive.myowntracker.ui.space.parseHexColor
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.util.Locale
-
-private val HEATMAP_DATE_FMT = DateTimeFormatter.ofPattern("EEE, d MMM yyyy", Locale("id", "ID"))
 
 @Composable
 fun PeriodRangeNavigationBar(
@@ -60,7 +47,7 @@ fun PeriodRangeNavigationBar(
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         IconButton(onClick = onPrevious) {
-            Icon(Icons.Rounded.ChevronLeft, contentDescription = "Periode sebelumnya")
+            Icon(Icons.Rounded.ChevronLeft, contentDescription = "Previous period")
         }
         Text(
             text = title,
@@ -68,146 +55,128 @@ fun PeriodRangeNavigationBar(
             fontWeight = FontWeight.SemiBold
         )
         IconButton(onClick = onNext) {
-            Icon(Icons.Rounded.ChevronRight, contentDescription = "Periode berikutnya")
+            Icon(Icons.Rounded.ChevronRight, contentDescription = "Next period")
         }
     }
 }
 
+/**
+ * Simplified, strictly read-only Semester (26 weeks) & Year (52-53 weeks) contribution heatmap.
+ * Uses a fit-to-width Canvas so the ENTIRE year fits cleanly on screen with ZERO horizontal scroll.
+ */
 @Composable
 fun HabitContributionHeatmapCard(
     cardState: HabitCardUiState,
+    periodLabel: String,
     rangeStart: LocalDate,
     rangeEnd: LocalDate,
-    onEditDay: (Habit, LocalDate, HabitLog?) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val habit = cardState.habit
-    val (accentColor, _) = paceColorsFor(cardState.pace.status)
-    var selectedDate by remember(habit.id, rangeStart, rangeEnd) { mutableStateOf<LocalDate?>(null) }
+    val accent = parseHexColor(habit.colorHex)
+    val emptyColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)
+    val offDayColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f)
 
-    val periodLogs = cardState.logsByDate.filterKeys { !it.isBefore(rangeStart) && !it.isAfter(rangeEnd) }
-    val periodTotal = periodLogs.values.sumOf { it.value }
-    val activeDaysCount = periodLogs.size
-    val maxDayValue = (periodLogs.values.maxOfOrNull { it.value } ?: 1.0).coerceAtLeast(1.0)
+    val gridStart = PaceCalculator.startOfWeek(rangeStart)
+    val gridEnd = PaceCalculator.endOfWeek(rangeEnd)
+    val totalWeeks = PaceCalculator.countWeeksInclusive(gridStart, gridEnd).coerceAtLeast(1)
 
-    val gridStartMonday = PaceCalculator.startOfWeek(rangeStart)
-    val gridEndSunday = PaceCalculator.endOfWeek(rangeEnd)
-    val weekMondays = remember(gridStartMonday, gridEndSunday) {
-        buildList {
-            var cursor = gridStartMonday
-            while (!cursor.isAfter(gridEndSunday)) {
-                add(cursor)
-                cursor = cursor.plusWeeks(1)
-            }
-        }
-    }
+    // Keep aspect clean: taller cells for Semester (26 cols), compact fit-width cells for Year (52-53 cols)
+    val canvasHeight = if (totalWeeks <= 30) 92.dp else 56.dp
 
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            // Left [Title] — Right [Period e.g. "Sem 1 2026" or "2026"]
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(text = habit.name, style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        text = "Periode ini: ${HabitValueFormatter.formatValue(habit, periodTotal)} • $activeDaysCount hari aktif",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                Text(
+                    text = habit.name,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    text = periodLabel,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
 
-            HabitPaceBadge(habit = habit, pace = cardState.pace, showProgressBar = false)
-
-            // GitHub-style contribution grid (7 rows = Mon..Sun, N columns = weeks)
-            Row(
+            // Fit-to-width Canvas Heatmap (no horizontal scroll, non-interactive)
+            Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    .height(canvasHeight)
             ) {
-                weekMondays.forEach { monday ->
-                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        for (dayIdx in 0..6) {
-                            val date = monday.plusDays(dayIdx.toLong())
-                            val inDisplayRange = !date.isBefore(rangeStart) && !date.isAfter(rangeEnd)
-                            val log = cardState.logsByDate[date]
-                            val value = log?.value ?: 0.0
-                            val intensity = when {
-                                !inDisplayRange -> -1f
-                                value <= 0.0 -> 0f
-                                habit.dailyMinTarget != null -> (value / habit.dailyMinTarget).toFloat().coerceIn(0.25f, 1f)
-                                else -> (value / maxDayValue).toFloat().coerceIn(0.3f, 1f)
-                            }
-                            val cellColor = when {
-                                intensity < 0f -> MaterialTheme.colorScheme.surface
-                                intensity == 0f -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
-                                else -> accentColor.copy(alpha = 0.25f + 0.75f * intensity)
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .size(13.dp)
-                                    .clip(RoundedCornerShape(3.dp))
-                                    .background(cellColor)
-                                    .clickable(enabled = inDisplayRange) {
-                                        selectedDate = date
+                val gap = if (totalWeeks > 40) 1.5.dp.toPx() else 2.5.dp.toPx()
+                val cellWidth = ((size.width - gap * (totalWeeks - 1)) / totalWeeks).coerceAtLeast(1.5f)
+                val cellHeight = ((size.height - gap * 6) / 7f).coerceAtLeast(1.5f)
+                val cellSize = minOf(cellWidth, cellHeight)
+                val totalGridWidth = totalWeeks * cellSize + (totalWeeks - 1) * gap
+                val startX = ((size.width - totalGridWidth) / 2f).coerceAtLeast(0f)
+                val corner = (cellSize * 0.28f).coerceAtLeast(1f)
+
+                for (weekIdx in 0 until totalWeeks) {
+                    val weekMonday = gridStart.plusWeeks(weekIdx.toLong())
+                    val x = startX + weekIdx * (cellSize + gap)
+                    for (dayIdx in 0 until 7) {
+                        val date = weekMonday.plusDays(dayIdx.toLong())
+                        if (date.isBefore(rangeStart) || date.isAfter(rangeEnd)) continue
+                        val y = dayIdx * (cellSize + gap)
+
+                        val log = cardState.logsByDate[date]
+                        val value = log?.value ?: 0.0
+                        val color = when {
+                            value > 0.0 -> {
+                                val minTarget = habit.dailyMinTarget
+                                val alpha = if (minTarget == null || minTarget <= 0.0) {
+                                    0.94f
+                                } else {
+                                    val r = (value / minTarget).toFloat()
+                                    when {
+                                        r >= 1.0f -> 0.96f
+                                        r >= 0.6f -> 0.72f
+                                        else -> 0.46f
                                     }
-                            )
+                                }
+                                accent.copy(alpha = alpha)
+                            }
+                            !habit.isScheduledOn(date) -> offDayColor
+                            else -> emptyColor
                         }
+
+                        drawRoundRect(
+                            color = color,
+                            topLeft = Offset(x, y),
+                            size = Size(cellSize, cellSize),
+                            cornerRadius = CornerRadius(corner, corner)
+                        )
                     }
                 }
             }
 
-            // Inline detail popup bar when a heatmap cell is tapped
-            selectedDate?.let { date ->
-                val log = cardState.logsByDate[date]
-                val valText = if (log != null && log.value > 0.0) {
-                    HabitValueFormatter.formatValue(habit, log.value)
-                } else {
-                    "Belum diisi"
-                }
-                Surface(
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column {
-                            Text(
-                                text = date.format(HEATMAP_DATE_FMT),
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Text(
-                                text = valText,
-                                style = MaterialTheme.typography.bodySmall,
-                                fontSize = 12.sp,
-                                color = accentColor
-                            )
-                        }
-                        TextButton(onClick = { onEditDay(habit, date, log) }) {
-                            Text("Edit")
-                        }
-                    }
-                }
-            }
+            // Footer below heatmap: tercapai / target berjalan (%) | total target
+            HabitPaceBadge(
+                habit = habit,
+                pace = cardState.pace
+            )
         }
     }
 }

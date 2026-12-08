@@ -3,9 +3,11 @@ package com.ridchive.myowntracker.ui.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ridchive.myowntracker.domain.model.BackupPreview
+import com.ridchive.myowntracker.domain.model.DEFAULT_SPACE_ID
 import com.ridchive.myowntracker.domain.model.ImportMode
 import com.ridchive.myowntracker.domain.repository.BackupRepository
 import com.ridchive.myowntracker.domain.repository.PreferencesRepository
+import com.ridchive.myowntracker.domain.repository.SpaceRepository
 import com.ridchive.myowntracker.ui.theme.AppThemeMode
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,6 +21,8 @@ import javax.inject.Inject
 
 data class SettingsUiState(
     val themeMode: AppThemeMode = AppThemeMode.SYSTEM,
+    val activeSpaceId: String = DEFAULT_SPACE_ID,
+    val activeSpaceName: String = "Pribadi",
     val statusMessage: String? = null,
     val pendingImportJson: String? = null,
     val pendingImportPreview: BackupPreview? = null
@@ -27,6 +31,7 @@ data class SettingsUiState(
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val preferencesRepository: PreferencesRepository,
+    private val spaceRepository: SpaceRepository,
     private val backupRepository: BackupRepository
 ) : ViewModel() {
 
@@ -40,10 +45,15 @@ class SettingsViewModel @Inject constructor(
 
     val uiState: StateFlow<SettingsUiState> = combine(
         preferencesRepository.observeThemeMode(),
+        spaceRepository.observeActiveSpaceId(),
+        spaceRepository.observeActiveSpaces(),
         backupState
-    ) { theme, backup ->
+    ) { theme, activeSpaceId, activeSpaces, backup ->
+        val spaceName = activeSpaces.firstOrNull { it.id == activeSpaceId }?.name ?: "Space"
         SettingsUiState(
             themeMode = theme,
+            activeSpaceId = activeSpaceId,
+            activeSpaceName = spaceName,
             statusMessage = backup.statusMessage,
             pendingImportJson = backup.pendingImportJson,
             pendingImportPreview = backup.pendingImportPreview
@@ -60,7 +70,11 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    suspend fun generateExportJson(): String {
+    suspend fun generateActiveSpaceExportJson(): String {
+        return backupRepository.exportSpaceToJson(uiState.value.activeSpaceId)
+    }
+
+    suspend fun generateAllSpacesExportJson(): String {
         return backupRepository.exportAllToJson()
     }
 
@@ -98,14 +112,20 @@ class SettingsViewModel @Inject constructor(
 
     fun confirmImport(mode: ImportMode) {
         val json = backupState.value.pendingImportJson ?: return
+        val activeSpaceId = uiState.value.activeSpaceId
         viewModelScope.launch {
-            backupRepository.importFromJson(json, mode)
+            backupRepository.importFromJson(json, mode, activeSpaceId)
                 .onSuccess { preview ->
+                    val modeLabel = when (mode) {
+                        ImportMode.CREATE_NEW_SPACE -> "Space baru dibuat"
+                        ImportMode.REPLACE_ACTIVE_SPACE -> "Space aktif diperbarui"
+                        ImportMode.REPLACE_ALL -> "Semua Space dipulihkan"
+                    }
                     backupState.update {
                         it.copy(
                             pendingImportJson = null,
                             pendingImportPreview = null,
-                            statusMessage = "Restore berhasil: ${preview.habitCount} habit, ${preview.taskCount} task."
+                            statusMessage = "$modeLabel (${preview.habitCount} habit, ${preview.taskCount} task)."
                         )
                     }
                 }

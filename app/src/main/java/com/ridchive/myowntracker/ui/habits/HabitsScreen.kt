@@ -11,10 +11,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -46,25 +47,39 @@ import java.time.LocalDate
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HabitsScreen(
+    activeSpaceName: String = "My Space",
+    onOpenSpaceSidebar: () -> Unit = {},
     viewModel: HabitsViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Text("Habits & Target") },
+                navigationIcon = {
+                    IconButton(onClick = onOpenSpaceSidebar) {
+                        Icon(Icons.Rounded.Menu, contentDescription = "Buka Space Sidebar")
+                    }
+                },
+                title = {
+                    Column {
+                        Text(
+                            text = "Overview",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = activeSpaceName,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
+                    containerColor = MaterialTheme.colorScheme.background
                 )
             )
-        },
-        floatingActionButton = {
-            if (state.subTab == HabitsSubTab.ACTIVE) {
-                FloatingActionButton(onClick = viewModel::openCreateHabitForm) {
-                    Icon(Icons.Rounded.Add, contentDescription = "Tambah Habit")
-                }
-            }
         }
     ) { innerPadding ->
         Column(
@@ -72,8 +87,10 @@ fun HabitsScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            // Active vs Completed Sub-Tabs
-            TabRow(selectedTabIndex = state.subTab.ordinal) {
+            TabRow(
+                selectedTabIndex = state.subTab.ordinal,
+                containerColor = MaterialTheme.colorScheme.background
+            ) {
                 HabitsSubTab.entries.forEach { tab ->
                     val count = if (tab == HabitsSubTab.ACTIVE) state.activeHabits.size else state.completedHabits.size
                     Tab(
@@ -85,7 +102,6 @@ fun HabitsScreen(
             }
 
             if (state.subTab == HabitsSubTab.ACTIVE) {
-                // Multi-Zoom Segmented Switcher: Pekan | Bulan | Semester | Tahun
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -107,7 +123,6 @@ fun HabitsScreen(
                     }
                 }
 
-                // Period navigation bar matching selected zoom
                 when (state.zoomMode) {
                     HabitZoomMode.WEEK -> WeekNavigationBar(
                         weekStart = state.selectedWeekStart,
@@ -122,15 +137,15 @@ fun HabitsScreen(
                         onNextMonth = { viewModel.shiftMonth(1) }
                     )
                     HabitZoomMode.SEMESTER -> {
-                        val rangeLabel = if (state.selectedSemester == 1) "Jan – Jun" else "Jul – Des"
+                        val rangeLabel = if (state.selectedSemester == 1) "Jan – Jun" else "Jul – Dec"
                         PeriodRangeNavigationBar(
-                            title = "Semester ${state.selectedSemester} ${state.selectedYear} ($rangeLabel)",
+                            title = "Sem ${state.selectedSemester} ${state.selectedYear} ($rangeLabel)",
                             onPrevious = { viewModel.shiftSemester(-1) },
                             onNext = { viewModel.shiftSemester(1) }
                         )
                     }
                     HabitZoomMode.YEAR -> PeriodRangeNavigationBar(
-                        title = "Tahun ${state.selectedYear}",
+                        title = "${state.selectedYear}",
                         onPrevious = { viewModel.shiftYear(-1) },
                         onNext = { viewModel.shiftYear(1) }
                     )
@@ -142,7 +157,7 @@ fun HabitsScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "Belum ada habit aktif. Tap + untuk mulai.",
+                            text = "Belum ada habit aktif di Space ini.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -150,12 +165,7 @@ fun HabitsScreen(
                 } else {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(
-                            start = 16.dp,
-                            end = 16.dp,
-                            top = 4.dp,
-                            bottom = 88.dp
-                        ),
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         items(state.activeHabits, key = { it.habit.id }) { cardState ->
@@ -170,8 +180,7 @@ fun HabitsScreen(
                                 HabitZoomMode.MONTH -> HabitMonthlyCalendarCard(
                                     cardState = cardState,
                                     month = state.selectedMonth,
-                                    today = state.today,
-                                    onDayClick = viewModel::onDayCellClick
+                                    today = state.today
                                 )
                                 HabitZoomMode.SEMESTER -> {
                                     val startMonth = if (state.selectedSemester == 1) 1 else 7
@@ -179,9 +188,9 @@ fun HabitsScreen(
                                     val end = start.plusMonths(6).minusDays(1)
                                     HabitContributionHeatmapCard(
                                         cardState = cardState,
+                                        periodLabel = "Sem ${state.selectedSemester} ${state.selectedYear}",
                                         rangeStart = start,
-                                        rangeEnd = end,
-                                        onEditDay = viewModel::onDayCellClick
+                                        rangeEnd = end
                                     )
                                 }
                                 HabitZoomMode.YEAR -> {
@@ -189,9 +198,9 @@ fun HabitsScreen(
                                     val end = LocalDate.of(state.selectedYear, 12, 31)
                                     HabitContributionHeatmapCard(
                                         cardState = cardState,
+                                        periodLabel = "${state.selectedYear}",
                                         rangeStart = start,
-                                        rangeEnd = end,
-                                        onEditDay = viewModel::onDayCellClick
+                                        rangeEnd = end
                                     )
                                 }
                             }
@@ -199,7 +208,6 @@ fun HabitsScreen(
                     }
                 }
             } else {
-                // Completed / Archived sub-tab
                 if (state.completedHabits.isEmpty()) {
                     Box(
                         modifier = Modifier.fillMaxSize(),
@@ -231,7 +239,6 @@ fun HabitsScreen(
         }
     }
 
-    // Quick Input Dialog for NUMERIC / DURATION cells
     state.quickInputTarget?.let { target ->
         HabitQuickInputDialog(
             target = target,
@@ -242,7 +249,6 @@ fun HabitsScreen(
         )
     }
 
-    // Create / Edit Habit Form Sheet
     if (state.showHabitForm) {
         HabitFormSheet(
             existingHabit = state.editingHabit,

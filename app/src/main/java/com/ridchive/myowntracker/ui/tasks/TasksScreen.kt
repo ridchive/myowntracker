@@ -1,5 +1,7 @@
 package com.ridchive.myowntracker.ui.tasks
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -8,12 +10,19 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -36,6 +45,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -49,6 +59,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ridchive.myowntracker.domain.model.SmartListType
 import com.ridchive.myowntracker.domain.model.TaskWithDetails
+import com.ridchive.myowntracker.ui.space.SpaceUiState
+import com.ridchive.myowntracker.ui.space.SpaceViewModel
 import com.ridchive.myowntracker.ui.tasks.components.TaskDetailSheet
 import com.ridchive.myowntracker.ui.tasks.components.TaskOrgDialog
 import com.ridchive.myowntracker.ui.tasks.components.TaskQuickAddSheet
@@ -60,11 +72,13 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val GROUP_DATE_FMT = DateTimeFormatter.ofPattern("EEEE, d MMM", Locale("id", "ID"))
+private val GROUP_DATE_FMT = DateTimeFormatter.ofPattern("EEE, d MMM", Locale.ENGLISH)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TasksScreen(
+    spaceState: SpaceUiState = SpaceUiState(),
+    spaceViewModel: SpaceViewModel? = null,
     viewModel: TasksViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -72,6 +86,7 @@ fun TasksScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     var showOverflowMenu by remember { mutableStateOf(false) }
+    val collapsedSections = remember { mutableStateMapOf<String, Boolean>() }
 
     val isTrashView = state.destination == TaskFilterDestination.Smart(SmartListType.TRASH)
     val isCompletedView = state.destination == TaskFilterDestination.Smart(SmartListType.COMPLETED)
@@ -81,7 +96,31 @@ fun TasksScreen(
         drawerState = drawerState,
         drawerContent = {
             TasksDrawerContent(
+                spaceState = spaceState,
                 state = state,
+                onSelectSpace = { id ->
+                    spaceViewModel?.selectSpace(id)
+                    viewModel.selectDestination(TaskFilterDestination.Smart(SmartListType.TODAY))
+                    scope.launch { drawerState.close() }
+                },
+                onOpenCreateSpace = {
+                    scope.launch { drawerState.close() }
+                    spaceViewModel?.openCreateDialog()
+                },
+                onEditSpace = { sp ->
+                    scope.launch { drawerState.close() }
+                    spaceViewModel?.openEditDialog(sp)
+                },
+                onArchiveSpace = { id -> spaceViewModel?.archiveSpace(id, true) },
+                onTrashSpace = { id -> spaceViewModel?.moveSpaceToTrash(id) },
+                onOpenArchivedSpaces = {
+                    scope.launch { drawerState.close() }
+                    spaceViewModel?.openArchiveDialog()
+                },
+                onOpenTrashSpaces = {
+                    scope.launch { drawerState.close() }
+                    spaceViewModel?.openTrashDialog()
+                },
                 onSelectDestination = { dest ->
                     viewModel.selectDestination(dest)
                     scope.launch { drawerState.close() }
@@ -95,13 +134,27 @@ fun TasksScreen(
         }
     ) {
         Scaffold(
+            containerColor = MaterialTheme.colorScheme.background,
             snackbarHost = { SnackbarHost(snackbarHostState) },
             topBar = {
                 TopAppBar(
-                    title = { Text(state.title) },
+                    title = {
+                        Column {
+                            Text(
+                                text = state.title,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = spaceState.activeSpace?.name ?: "Space",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    },
                     navigationIcon = {
                         IconButton(onClick = { scope.launch { drawerState.open() } }) {
-                            Icon(Icons.Rounded.Menu, contentDescription = "Buka menu Tasks")
+                            Icon(Icons.Rounded.Menu, contentDescription = "Buka menu Tasks & Spaces")
                         }
                     },
                     actions = {
@@ -158,13 +211,18 @@ fun TasksScreen(
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surface
+                        containerColor = MaterialTheme.colorScheme.background
                     )
                 )
             },
             floatingActionButton = {
                 if (!isTrashView && !isCompletedView) {
-                    FloatingActionButton(onClick = viewModel::openQuickAdd) {
+                    FloatingActionButton(
+                        onClick = viewModel::openQuickAdd,
+                        shape = CircleShape,
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    ) {
                         Icon(Icons.Rounded.Add, contentDescription = "Tambah Task")
                     }
                 }
@@ -178,14 +236,12 @@ fun TasksScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = if (isTrashView) "Trash kosong." else "Belum ada task di ${state.title}.",
+                        text = if (isTrashView) "Trash kosong." else "Belum ada item di ${state.title}.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             } else {
-                val showReorder = state.sortOption == TaskSortOption.MANUAL && !isTrashView && !isCompletedView
-
                 fun handleTrashWithUndo(taskId: String, title: String) {
                     viewModel.moveTaskToTrash(taskId)
                     scope.launch {
@@ -200,94 +256,161 @@ fun TasksScreen(
                     }
                 }
 
+                val pinnedItems = if (!isTrashView && !isCompletedView) {
+                    state.tasks.filter { it.task.isPinned }
+                } else emptyList()
+                val regularItems = if (pinnedItems.isNotEmpty()) {
+                    state.tasks.filterNot { it.task.isPinned }
+                } else state.tasks
+
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(innerPadding),
-                    contentPadding = PaddingValues(bottom = 88.dp)
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 92.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    if (pinnedItems.isNotEmpty()) {
+                        item(key = "card-pinned") {
+                            TaskSectionCard(
+                                title = "Pinned",
+                                count = pinnedItems.size,
+                                isPinnedHeader = true,
+                                collapsed = collapsedSections["pinned"] == true,
+                                onToggleCollapse = { collapsedSections["pinned"] = !(collapsedSections["pinned"] == true) },
+                                items = pinnedItems,
+                                today = state.today,
+                                isTrashView = false,
+                                viewModel = viewModel,
+                                onTrashWithUndo = ::handleTrashWithUndo
+                            )
+                        }
+                    }
+
                     when (state.destination) {
                         TaskFilterDestination.Smart(SmartListType.TODAY) -> {
-                            val overdue = state.tasks.filter {
+                            val overdue = regularItems.filter {
                                 !it.task.isCompleted && it.task.dueDate != null && it.task.dueDate.isBefore(state.today)
                             }
-                            val todayItems = state.tasks.filterNot { it in overdue }
+                            val todayItems = regularItems.filterNot { it in overdue }
 
                             if (overdue.isNotEmpty()) {
-                                item(key = "hdr-overdue") {
-                                    SectionHeaderRow(
-                                        title = "Overdue (${overdue.size})",
-                                        color = TrackerTheme.colors.overdueRed
+                                item(key = "card-overdue") {
+                                    TaskSectionCard(
+                                        title = "Overdue",
+                                        count = overdue.size,
+                                        titleColor = TrackerTheme.colors.overdueRed,
+                                        collapsed = collapsedSections["overdue"] == true,
+                                        onToggleCollapse = { collapsedSections["overdue"] = !(collapsedSections["overdue"] == true) },
+                                        items = overdue,
+                                        today = state.today,
+                                        isTrashView = false,
+                                        viewModel = viewModel,
+                                        onTrashWithUndo = ::handleTrashWithUndo
                                     )
-                                }
-                                items(overdue, key = { it.task.id }) { item ->
-                                    RenderTaskRow(item, state.today, false, showReorder, viewModel, ::handleTrashWithUndo)
                                 }
                             }
                             if (todayItems.isNotEmpty()) {
-                                item(key = "hdr-today") {
-                                    SectionHeaderRow(title = "Hari Ini (${todayItems.size})")
-                                }
-                                items(todayItems, key = { it.task.id }) { item ->
-                                    RenderTaskRow(item, state.today, false, showReorder, viewModel, ::handleTrashWithUndo)
+                                item(key = "card-today") {
+                                    TaskSectionCard(
+                                        title = "Today",
+                                        count = todayItems.size,
+                                        collapsed = collapsedSections["today"] == true,
+                                        onToggleCollapse = { collapsedSections["today"] = !(collapsedSections["today"] == true) },
+                                        items = todayItems,
+                                        today = state.today,
+                                        isTrashView = false,
+                                        viewModel = viewModel,
+                                        onTrashWithUndo = ::handleTrashWithUndo
+                                    )
                                 }
                             }
                         }
 
                         TaskFilterDestination.Smart(SmartListType.NEXT_7_DAYS) -> {
-                            val grouped = state.tasks.groupBy { it.task.dueDate }
+                            val grouped = regularItems.groupBy { it.task.dueDate }
                                 .toSortedMap(compareBy { it ?: LocalDate.MAX })
                             grouped.forEach { (date, groupItems) ->
+                                val key = "day-${date ?: "none"}"
                                 val label = when {
-                                    date == null -> "Tanpa Tanggal"
+                                    date == null -> "No Date"
                                     date.isBefore(state.today) -> "Overdue • ${date.format(GROUP_DATE_FMT)}"
-                                    date == state.today -> "Hari Ini • ${date.format(GROUP_DATE_FMT)}"
-                                    date == state.today.plusDays(1) -> "Besok • ${date.format(GROUP_DATE_FMT)}"
+                                    date == state.today -> "Today • ${date.format(GROUP_DATE_FMT)}"
+                                    date == state.today.plusDays(1) -> "Tomorrow • ${date.format(GROUP_DATE_FMT)}"
                                     else -> date.format(GROUP_DATE_FMT)
                                 }
-                                item(key = "hdr-${date ?: "none"}") {
-                                    SectionHeaderRow(
+                                item(key = key) {
+                                    TaskSectionCard(
                                         title = label,
-                                        color = if (date != null && date.isBefore(state.today)) {
+                                        count = groupItems.size,
+                                        titleColor = if (date != null && date.isBefore(state.today)) {
                                             TrackerTheme.colors.overdueRed
                                         } else {
-                                            MaterialTheme.colorScheme.onSurfaceVariant
-                                        }
+                                            MaterialTheme.colorScheme.onSurface
+                                        },
+                                        collapsed = collapsedSections[key] == true,
+                                        onToggleCollapse = { collapsedSections[key] = !(collapsedSections[key] == true) },
+                                        items = groupItems,
+                                        today = state.today,
+                                        isTrashView = false,
+                                        viewModel = viewModel,
+                                        onTrashWithUndo = ::handleTrashWithUndo
                                     )
-                                }
-                                items(groupItems, key = { it.task.id }) { item ->
-                                    RenderTaskRow(item, state.today, false, showReorder, viewModel, ::handleTrashWithUndo)
                                 }
                             }
                         }
 
                         is TaskFilterDestination.CustomList -> {
-                            if (state.sections.isNotEmpty()) {
-                                val unsectioned = state.tasks.filter { it.task.sectionId == null }
-                                if (unsectioned.isNotEmpty()) {
-                                    items(unsectioned, key = { it.task.id }) { item ->
-                                        RenderTaskRow(item, state.today, false, showReorder, viewModel, ::handleTrashWithUndo)
-                                    }
+                            val unsectioned = regularItems.filter { it.task.sectionId == null }
+                            if (unsectioned.isNotEmpty()) {
+                                item(key = "card-unsectioned") {
+                                    TaskSectionCard(
+                                        title = "General",
+                                        count = unsectioned.size,
+                                        collapsed = collapsedSections["unsec"] == true,
+                                        onToggleCollapse = { collapsedSections["unsec"] = !(collapsedSections["unsec"] == true) },
+                                        items = unsectioned,
+                                        today = state.today,
+                                        isTrashView = false,
+                                        viewModel = viewModel,
+                                        onTrashWithUndo = ::handleTrashWithUndo
+                                    )
                                 }
-                                state.sections.forEach { section ->
-                                    val secTasks = state.tasks.filter { it.task.sectionId == section.id }
-                                    item(key = "sec-${section.id}") {
-                                        SectionHeaderRow(title = "${section.name} (${secTasks.size})")
-                                    }
-                                    items(secTasks, key = { it.task.id }) { item ->
-                                        RenderTaskRow(item, state.today, false, showReorder, viewModel, ::handleTrashWithUndo)
-                                    }
-                                }
-                            } else {
-                                items(state.tasks, key = { it.task.id }) { item ->
-                                    RenderTaskRow(item, state.today, false, showReorder, viewModel, ::handleTrashWithUndo)
+                            }
+                            state.sections.forEach { section ->
+                                val secTasks = regularItems.filter { it.task.sectionId == section.id }
+                                val secKey = "sec-${section.id}"
+                                item(key = secKey) {
+                                    TaskSectionCard(
+                                        title = section.name,
+                                        count = secTasks.size,
+                                        collapsed = collapsedSections[secKey] == true,
+                                        onToggleCollapse = { collapsedSections[secKey] = !(collapsedSections[secKey] == true) },
+                                        items = secTasks,
+                                        today = state.today,
+                                        isTrashView = false,
+                                        viewModel = viewModel,
+                                        onTrashWithUndo = ::handleTrashWithUndo
+                                    )
                                 }
                             }
                         }
 
                         else -> {
-                            items(state.tasks, key = { it.task.id }) { item ->
-                                RenderTaskRow(item, state.today, isTrashView, showReorder, viewModel, ::handleTrashWithUndo)
+                            if (regularItems.isNotEmpty()) {
+                                item(key = "card-flat") {
+                                    TaskSectionCard(
+                                        title = state.title,
+                                        count = regularItems.size,
+                                        collapsed = false,
+                                        onToggleCollapse = {},
+                                        items = regularItems,
+                                        today = state.today,
+                                        isTrashView = isTrashView,
+                                        viewModel = viewModel,
+                                        onTrashWithUndo = ::handleTrashWithUndo
+                                    )
+                                }
                             }
                         }
                     }
@@ -318,6 +441,8 @@ fun TasksScreen(
             availableTags = state.tags,
             onDismiss = viewModel::dismissTaskDetail,
             onSave = viewModel::saveTask,
+            onTogglePin = viewModel::toggleTaskPin,
+            onConvertNoteMode = viewModel::convertTaskNoteMode,
             onDeleteToTrash = viewModel::moveTaskToTrash,
             onAddSubtask = viewModel::addSubtask,
             onToggleSubtask = viewModel::toggleSubtask,
@@ -340,55 +465,102 @@ fun TasksScreen(
 }
 
 @Composable
-private fun SectionHeaderRow(
+private fun TaskSectionCard(
     title: String,
-    color: Color = MaterialTheme.colorScheme.onSurfaceVariant
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold,
-            color = color
-        )
-    }
-}
-
-@Composable
-private fun RenderTaskRow(
-    item: TaskWithDetails,
+    count: Int,
+    collapsed: Boolean,
+    onToggleCollapse: () -> Unit,
+    items: List<TaskWithDetails>,
     today: LocalDate,
     isTrashView: Boolean,
-    showReorder: Boolean,
     viewModel: TasksViewModel,
-    onTrashWithUndo: (String, String) -> Unit
+    onTrashWithUndo: (String, String) -> Unit,
+    titleColor: Color = MaterialTheme.colorScheme.onSurface,
+    isPinnedHeader: Boolean = false
 ) {
-    TaskRowItem(
-        item = item,
-        today = today,
-        isTrashView = isTrashView,
-        showReorderControls = showReorder,
-        onToggleComplete = {
-            viewModel.toggleTaskCompletion(item.task.id, !item.task.isCompleted)
-        },
-        onClick = { viewModel.openTaskDetail(item.task.id) },
-        onSwipeRescheduleTomorrow = {
-            viewModel.rescheduleTask(
-                task = item.task,
-                newDueDate = today.plusDays(1),
-                tagIds = item.tags.map { it.id }
-            )
-        },
-        onSwipeTrash = { onTrashWithUndo(item.task.id, item.task.title) },
-        onMoveUp = { viewModel.moveTaskOrder(item.task.id, moveUp = true) },
-        onMoveDown = { viewModel.moveTaskOrder(item.task.id, moveUp = false) },
-        onRestore = { viewModel.restoreTaskFromTrash(item.task.id) },
-        onDeleteForever = { viewModel.permanentlyDeleteTask(item.task.id) }
-    )
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onToggleCollapse)
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (isPinnedHeader) {
+                        Icon(
+                            imageVector = Icons.Rounded.PushPin,
+                            contentDescription = null,
+                            tint = Color(0xFFF59E0B),
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = titleColor
+                    )
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = count.toString(),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Icon(
+                        imageVector = if (collapsed) Icons.Rounded.ExpandMore else Icons.Rounded.ExpandLess,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+
+            if (!collapsed && items.isNotEmpty()) {
+                items.forEachIndexed { idx, item ->
+                    if (idx > 0) {
+                        HorizontalDivider(
+                            modifier = Modifier.padding(horizontal = 14.dp),
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                        )
+                    }
+                    TaskRowItem(
+                        item = item,
+                        today = today,
+                        isTrashView = isTrashView,
+                        onToggleComplete = {
+                            viewModel.toggleTaskCompletion(item.task.id, !item.task.isCompleted)
+                        },
+                        onToggleSubtask = viewModel::toggleSubtask,
+                        onClick = { viewModel.openTaskDetail(item.task.id) },
+                        onSwipeRescheduleTomorrow = {
+                            viewModel.rescheduleTask(
+                                task = item.task,
+                                newDueDate = today.plusDays(1),
+                                tagIds = item.tags.map { it.id }
+                            )
+                        },
+                        onSwipeTrash = { onTrashWithUndo(item.task.id, item.task.title) },
+                        onRestore = { viewModel.restoreTaskFromTrash(item.task.id) },
+                        onDeleteForever = { viewModel.permanentlyDeleteTask(item.task.id) }
+                    )
+                }
+            }
+        }
+    }
 }

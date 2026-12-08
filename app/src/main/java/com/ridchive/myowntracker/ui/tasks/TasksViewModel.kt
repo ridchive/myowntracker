@@ -2,6 +2,7 @@ package com.ridchive.myowntracker.ui.tasks
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.ridchive.myowntracker.domain.model.DEFAULT_SPACE_ID
 import com.ridchive.myowntracker.domain.model.FolderWithLists
 import com.ridchive.myowntracker.domain.model.SmartListType
 import com.ridchive.myowntracker.domain.model.Subtask
@@ -11,6 +12,7 @@ import com.ridchive.myowntracker.domain.model.TaskFolder
 import com.ridchive.myowntracker.domain.model.TaskList
 import com.ridchive.myowntracker.domain.model.TaskSection
 import com.ridchive.myowntracker.domain.model.TaskWithDetails
+import com.ridchive.myowntracker.domain.repository.SpaceRepository
 import com.ridchive.myowntracker.domain.repository.TaskRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -48,6 +50,7 @@ enum class OrgDialogType {
 }
 
 data class TasksUiState(
+    val activeSpaceId: String = DEFAULT_SPACE_ID,
     val today: LocalDate = LocalDate.now(),
     val destination: TaskFilterDestination = TaskFilterDestination.Smart(SmartListType.TODAY),
     val title: String = "Today",
@@ -68,6 +71,7 @@ data class TasksUiState(
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class TasksViewModel @Inject constructor(
+    private val spaceRepository: SpaceRepository,
     private val taskRepository: TaskRepository
 ) : ViewModel() {
 
@@ -82,12 +86,15 @@ class TasksViewModel @Inject constructor(
 
     private val controls = MutableStateFlow(ControlState())
     private val today: LocalDate = LocalDate.now()
+    private val activeSpaceIdFlow = spaceRepository.observeActiveSpaceId()
 
-    private val destinationTasksFlow = controls.flatMapLatest { ctrl ->
-        when (val dest = ctrl.destination) {
-            is TaskFilterDestination.Smart -> taskRepository.observeTasksBySmartList(dest.type, today)
-            is TaskFilterDestination.CustomList -> taskRepository.observeTasksByList(dest.listId)
-            is TaskFilterDestination.TagFilter -> taskRepository.observeTasksByTag(dest.tagId)
+    private val destinationTasksFlow = combine(activeSpaceIdFlow, controls) { spaceId, ctrl ->
+        spaceId to ctrl.destination
+    }.flatMapLatest { (spaceId, dest) ->
+        when (dest) {
+            is TaskFilterDestination.Smart -> taskRepository.observeTasksBySmartList(dest.type, today, spaceId)
+            is TaskFilterDestination.CustomList -> taskRepository.observeTasksByList(dest.listId, spaceId)
+            is TaskFilterDestination.TagFilter -> taskRepository.observeTasksByTag(dest.tagId, spaceId)
         }
     }
 
@@ -98,32 +105,41 @@ class TasksViewModel @Inject constructor(
         }
     }
 
-    private val smartCountsFlow = combine(
-        taskRepository.observeTasksBySmartList(SmartListType.TODAY, today),
-        taskRepository.observeTasksBySmartList(SmartListType.NEXT_7_DAYS, today),
-        taskRepository.observeTasksBySmartList(SmartListType.INBOX, today),
-        taskRepository.observeTasksBySmartList(SmartListType.ALL, today),
-        taskRepository.observeTasksBySmartList(SmartListType.TRASH, today)
-    ) { todayList, next7, inbox, all, trash ->
-        mapOf(
-            SmartListType.TODAY to todayList.count { !it.task.isCompleted },
-            SmartListType.NEXT_7_DAYS to next7.count { !it.task.isCompleted },
-            SmartListType.INBOX to inbox.count { !it.task.isCompleted },
-            SmartListType.ALL to all.count { !it.task.isCompleted },
-            SmartListType.TRASH to trash.size
-        )
+    private val smartCountsFlow = activeSpaceIdFlow.flatMapLatest { spaceId ->
+        combine(
+            taskRepository.observeTasksBySmartList(SmartListType.TODAY, today, spaceId),
+            taskRepository.observeTasksBySmartList(SmartListType.NEXT_7_DAYS, today, spaceId),
+            taskRepository.observeTasksBySmartList(SmartListType.INBOX, today, spaceId),
+            taskRepository.observeTasksBySmartList(SmartListType.NOTES, today, spaceId),
+            combine(
+                taskRepository.observeTasksBySmartList(SmartListType.ALL, today, spaceId),
+                taskRepository.observeTasksBySmartList(SmartListType.TRASH, today, spaceId)
+            ) { all, trash -> all to trash }
+        ) { todayList, next7, inbox, notes, (all, trash) ->
+            mapOf(
+                SmartListType.TODAY to todayList.count { !it.task.isCompleted },
+                SmartListType.NEXT_7_DAYS to next7.count { !it.task.isCompleted },
+                SmartListType.INBOX to inbox.count { !it.task.isCompleted },
+                SmartListType.NOTES to notes.size,
+                SmartListType.ALL to all.count { !it.task.isCompleted },
+                SmartListType.TRASH to trash.size
+            )
+        }
     }
 
-    private val orgDataFlow = combine(
-        taskRepository.observeFoldersWithLists(),
-        taskRepository.observeUngroupedLists(),
-        taskRepository.observeTags(),
-        smartCountsFlow
-    ) { folders, ungrouped, tags, counts ->
-        OrgSnapshot(folders, ungrouped, tags, counts)
+    private val orgDataFlow = activeSpaceIdFlow.flatMapLatest { spaceId ->
+        combine(
+            taskRepository.observeFoldersWithLists(spaceId),
+            taskRepository.observeUngroupedLists(spaceId),
+            taskRepository.observeTags(spaceId),
+            smartCountsFlow
+        ) { folders, ungrouped, tags, counts ->
+            OrgSnapshot(spaceId, folders, ungrouped, tags, counts)
+        }
     }
 
     private data class OrgSnapshot(
+        val spaceId: String,
         val folders: List<FolderWithLists>,
         val ungrouped: List<TaskList>,
         val tags: List<Tag>,
@@ -138,7 +154,8 @@ class TasksViewModel @Inject constructor(
     ) { ctrl, rawTasks, sections, org ->
         val allLists = org.folders.flatMap { it.lists } + org.ungrouped
         val isCompletedOrTrashView = ctrl.destination == TaskFilterDestination.Smart(SmartListType.COMPLETED) ||
-            ctrl.destination == TaskFilterDestination.Smart(SmartListType.TRASH)
+            ctrl.destination == TaskFilterDestination.Smart(SmartListType.TRASH) ||
+            ctrl.destination == TaskFilterDestination.Smart(SmartListType.NOTES)
 
         val visibleTasks = if (isCompletedOrTrashView || ctrl.showCompleted) {
             rawTasks
@@ -171,7 +188,8 @@ class TasksViewModel @Inject constructor(
                 SmartListType.TODAY -> "Today"
                 SmartListType.NEXT_7_DAYS -> "Next 7 Days"
                 SmartListType.INBOX -> "Inbox"
-                SmartListType.ALL -> "All Tasks"
+                SmartListType.NOTES -> "Notes"
+                SmartListType.ALL -> "All"
                 SmartListType.COMPLETED -> "Completed"
                 SmartListType.TRASH -> "Trash"
             }
@@ -182,6 +200,7 @@ class TasksViewModel @Inject constructor(
         }
 
         TasksUiState(
+            activeSpaceId = org.spaceId,
             today = today,
             destination = ctrl.destination,
             title = title,
@@ -240,16 +259,29 @@ class TasksViewModel @Inject constructor(
         controls.update { it.copy(activeOrgDialog = null) }
     }
 
-    fun saveTask(task: Task, tagIds: List<String>) {
-        viewModelScope.launch {
-            taskRepository.upsertTask(task, tagIds)
-            controls.update { it.copy(showQuickAdd = false) }
-        }
-    }
-
     fun toggleTaskCompletion(taskId: String, completed: Boolean) {
         viewModelScope.launch {
             taskRepository.toggleTaskCompletion(taskId, completed)
+        }
+    }
+
+    fun convertTaskNoteMode(taskId: String, isNote: Boolean) {
+        viewModelScope.launch {
+            taskRepository.convertTaskNoteMode(taskId, isNote)
+        }
+    }
+
+    fun toggleTaskPin(taskId: String, pinned: Boolean) {
+        viewModelScope.launch {
+            taskRepository.toggleTaskPin(taskId, pinned)
+        }
+    }
+
+    fun saveTask(task: Task, tagIds: List<String>) {
+        val scoped = task.copy(spaceId = uiState.value.activeSpaceId)
+        viewModelScope.launch {
+            taskRepository.upsertTask(scoped, tagIds)
+            controls.update { it.copy(showQuickAdd = false) }
         }
     }
 
@@ -269,33 +301,29 @@ class TasksViewModel @Inject constructor(
     }
 
     fun restoreTaskFromTrash(taskId: String) {
-        viewModelScope.launch {
-            taskRepository.restoreTaskFromTrash(taskId)
-        }
+        viewModelScope.launch { taskRepository.restoreTaskFromTrash(taskId) }
     }
 
     fun permanentlyDeleteTask(taskId: String) {
-        viewModelScope.launch {
-            taskRepository.permanentlyDeleteTask(taskId)
-        }
+        viewModelScope.launch { taskRepository.permanentlyDeleteTask(taskId) }
     }
 
     fun emptyTrash() {
-        viewModelScope.launch {
-            taskRepository.emptyTrash()
-        }
+        val spaceId = uiState.value.activeSpaceId
+        viewModelScope.launch { taskRepository.emptyTrash(spaceId) }
     }
 
     fun moveTaskOrder(taskId: String, moveUp: Boolean) {
-        val currentList = uiState.value.tasks.filter { !it.task.isCompleted }.map { it.task.id }.toMutableList()
-        val idx = currentList.indexOf(taskId)
+        val current = uiState.value.tasks.map { it.task.id }.toMutableList()
+        val idx = current.indexOf(taskId)
         if (idx == -1) return
-        val targetIdx = if (moveUp) idx - 1 else idx + 1
-        if (targetIdx !in currentList.indices) return
-        val moved = currentList.removeAt(idx)
-        currentList.add(targetIdx, moved)
+        val swapIdx = if (moveUp) idx - 1 else idx + 1
+        if (swapIdx !in current.indices) return
+        val tmp = current[idx]
+        current[idx] = current[swapIdx]
+        current[swapIdx] = tmp
         viewModelScope.launch {
-            taskRepository.reorderTasks(currentList)
+            taskRepository.reorderTasks(current)
         }
     }
 
@@ -307,51 +335,48 @@ class TasksViewModel @Inject constructor(
                 Subtask(
                     id = UUID.randomUUID().toString(),
                     taskId = taskId,
-                    title = trimmed
+                    title = trimmed,
+                    isCompleted = false
                 )
             )
         }
     }
 
     fun toggleSubtask(subtaskId: String, completed: Boolean) {
-        viewModelScope.launch {
-            taskRepository.toggleSubtask(subtaskId, completed)
-        }
+        viewModelScope.launch { taskRepository.toggleSubtask(subtaskId, completed) }
     }
 
     fun deleteSubtask(subtaskId: String) {
-        viewModelScope.launch {
-            taskRepository.deleteSubtask(subtaskId)
-        }
+        viewModelScope.launch { taskRepository.deleteSubtask(subtaskId) }
     }
 
     fun toggleFolderExpanded(folderId: String, expanded: Boolean) {
-        viewModelScope.launch {
-            taskRepository.toggleFolderExpanded(folderId, expanded)
-        }
+        viewModelScope.launch { taskRepository.toggleFolderExpanded(folderId, expanded) }
     }
 
     fun createFolder(name: String) {
         val trimmed = name.trim()
         if (trimmed.isEmpty()) return
+        val spaceId = uiState.value.activeSpaceId
         viewModelScope.launch {
-            taskRepository.upsertFolder(TaskFolder(name = trimmed))
-            controls.update { it.copy(activeOrgDialog = null) }
+            taskRepository.upsertFolder(TaskFolder(spaceId = spaceId, name = trimmed))
+            dismissOrgDialog()
         }
     }
 
     fun createList(name: String, folderId: String?, colorHex: String) {
         val trimmed = name.trim()
         if (trimmed.isEmpty()) return
+        val spaceId = uiState.value.activeSpaceId
         viewModelScope.launch {
-            taskRepository.upsertList(
-                TaskList(
-                    folderId = folderId,
-                    name = trimmed,
-                    colorHex = colorHex
-                )
+            val newList = TaskList(
+                spaceId = spaceId,
+                name = trimmed,
+                folderId = folderId,
+                colorHex = colorHex
             )
-            controls.update { it.copy(activeOrgDialog = null) }
+            taskRepository.upsertList(newList)
+            dismissOrgDialog()
         }
     }
 
@@ -360,16 +385,17 @@ class TasksViewModel @Inject constructor(
         if (trimmed.isEmpty()) return
         viewModelScope.launch {
             taskRepository.upsertSection(TaskSection(listId = listId, name = trimmed))
-            controls.update { it.copy(activeOrgDialog = null) }
+            dismissOrgDialog()
         }
     }
 
     fun createTag(name: String, colorHex: String) {
         val trimmed = name.trim().removePrefix("#")
         if (trimmed.isEmpty()) return
+        val spaceId = uiState.value.activeSpaceId
         viewModelScope.launch {
-            taskRepository.upsertTag(Tag(name = trimmed, colorHex = colorHex))
-            controls.update { it.copy(activeOrgDialog = null) }
+            taskRepository.upsertTag(Tag(spaceId = spaceId, name = trimmed, colorHex = colorHex))
+            dismissOrgDialog()
         }
     }
 }

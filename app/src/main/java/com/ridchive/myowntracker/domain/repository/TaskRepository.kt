@@ -1,5 +1,6 @@
 package com.ridchive.myowntracker.domain.repository
 
+import com.ridchive.myowntracker.domain.model.DEFAULT_SPACE_ID
 import com.ridchive.myowntracker.domain.model.FolderWithLists
 import com.ridchive.myowntracker.domain.model.SmartListType
 import com.ridchive.myowntracker.domain.model.Subtask
@@ -15,22 +16,31 @@ import java.time.LocalDate
 interface TaskRepository {
     fun observeTasksBySmartList(
         smartList: SmartListType,
-        today: LocalDate = LocalDate.now()
+        today: LocalDate = LocalDate.now(),
+        spaceId: String = DEFAULT_SPACE_ID
     ): Flow<List<TaskWithDetails>>
-    fun observeTasksByList(listId: String): Flow<List<TaskWithDetails>>
-    fun observeTasksByTag(tagId: String): Flow<List<TaskWithDetails>>
-    fun observeFoldersWithLists(): Flow<List<FolderWithLists>>
-    fun observeUngroupedLists(): Flow<List<TaskList>>
+    fun observeTasksByList(
+        listId: String,
+        spaceId: String = DEFAULT_SPACE_ID
+    ): Flow<List<TaskWithDetails>>
+    fun observeTasksByTag(
+        tagId: String,
+        spaceId: String = DEFAULT_SPACE_ID
+    ): Flow<List<TaskWithDetails>>
+    fun observeFoldersWithLists(spaceId: String = DEFAULT_SPACE_ID): Flow<List<FolderWithLists>>
+    fun observeUngroupedLists(spaceId: String = DEFAULT_SPACE_ID): Flow<List<TaskList>>
     fun observeSections(listId: String): Flow<List<TaskSection>>
-    fun observeTags(): Flow<List<Tag>>
+    fun observeTags(spaceId: String = DEFAULT_SPACE_ID): Flow<List<Tag>>
     suspend fun getTaskWithDetails(taskId: String): TaskWithDetails?
 
     suspend fun upsertTask(task: Task, tagIds: List<String> = emptyList())
     suspend fun toggleTaskCompletion(taskId: String, completed: Boolean)
+    suspend fun convertTaskNoteMode(taskId: String, isNote: Boolean)
+    suspend fun toggleTaskPin(taskId: String, pinned: Boolean)
     suspend fun moveTaskToTrash(taskId: String)
     suspend fun restoreTaskFromTrash(taskId: String)
     suspend fun permanentlyDeleteTask(taskId: String)
-    suspend fun emptyTrash()
+    suspend fun emptyTrash(spaceId: String = DEFAULT_SPACE_ID)
     suspend fun reorderTasks(orderedIds: List<String>)
 
     suspend fun upsertSubtask(subtask: Subtask)

@@ -63,6 +63,8 @@ fun TaskDetailSheet(
     availableTags: List<Tag>,
     onDismiss: () -> Unit,
     onSave: (Task, List<String>) -> Unit,
+    onTogglePin: (String, Boolean) -> Unit,
+    onConvertNoteMode: (String, Boolean) -> Unit,
     onDeleteToTrash: (String) -> Unit,
     onAddSubtask: (String, String) -> Unit,
     onToggleSubtask: (String, Boolean) -> Unit,
@@ -99,7 +101,28 @@ fun TaskDetailSheet(
                 .padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(text = "Detail Task", style = MaterialTheme.typography.titleLarge)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = if (task.isNote) "Detail Note" else "Detail Task",
+                    style = MaterialTheme.typography.titleLarge
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    FilterChip(
+                        selected = task.isPinned,
+                        onClick = { onTogglePin(task.id, !task.isPinned) },
+                        label = { Text(if (task.isPinned) "Pinned" else "Pin") }
+                    )
+                    FilterChip(
+                        selected = task.isNote,
+                        onClick = { onConvertNoteMode(task.id, !task.isNote) },
+                        label = { Text(if (task.isNote) "→ Task" else "→ Note") }
+                    )
+                }
+            }
 
             OutlinedTextField(
                 value = title,

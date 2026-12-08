@@ -13,7 +13,8 @@ import java.time.temporal.TemporalAdjusters
 
 /**
  * Pure domain calculator for Running Pace Target (Target Berjalan), Monday–Sunday weeks,
- * overflow-capable percentage (> 100%), and color thresholds (>= 95% Green, 70–94.9% Amber, < 70% Red).
+ * DAILY activeDays (M T W T F S S), overflow-capable percentage (> 100%),
+ * and color thresholds (>= 95% Green, 70–94.9% Amber, < 70% Red).
  */
 object PaceCalculator {
 
@@ -40,6 +41,25 @@ object PaceCalculator {
         val startYm = YearMonth.from(startDate)
         val endYm = YearMonth.from(endDate)
         return ChronoUnit.MONTHS.between(startYm, endYm).toInt() + 1
+    }
+
+    fun countActiveDaysInclusive(
+        startDate: LocalDate,
+        endDate: LocalDate,
+        activeDays: Set<Int>
+    ): Int {
+        if (endDate.isBefore(startDate) || activeDays.isEmpty()) return 0
+        val totalDays = ChronoUnit.DAYS.between(startDate, endDate) + 1
+        val fullWeeks = totalDays / 7
+        val remainderDays = (totalDays % 7).toInt()
+        var count = (fullWeeks * activeDays.size).toInt()
+        val tailStart = startDate.plusDays(fullWeeks * 7)
+        for (i in 0 until remainderDays) {
+            if (tailStart.plusDays(i.toLong()).dayOfWeek.value in activeDays) {
+                count++
+            }
+        }
+        return count
     }
 
     fun statusForPercentage(percentage: Double): PaceStatus {
@@ -85,6 +105,14 @@ object PaceCalculator {
         }
 
         val (elapsedPeriods, runningTarget) = when (habit.periodType) {
+            HabitPeriodType.DAILY -> {
+                val activeDaysCount = countActiveDaysInclusive(
+                    startDate = habit.startDate,
+                    endDate = effectiveDate,
+                    activeDays = habit.activeDays
+                )
+                activeDaysCount to (activeDaysCount * habit.targetPerPeriod)
+            }
             HabitPeriodType.WEEKLY -> {
                 val weeks = countWeeksInclusive(habit.startDate, effectiveDate)
                 weeks to (weeks * habit.targetPerPeriod)
@@ -107,7 +135,7 @@ object PaceCalculator {
         }
 
         val pacePercentage = if (runningTarget <= 0.0) {
-            0.0
+            if (totalAchieved > 0.0) 100.0 else 0.0
         } else {
             (totalAchieved / runningTarget) * 100.0
         }
@@ -128,6 +156,14 @@ object PaceCalculator {
         if (endDate.isBefore(habit.startDate)) return 0 to 0.0
 
         return when (habit.periodType) {
+            HabitPeriodType.DAILY -> {
+                val activeDaysCount = countActiveDaysInclusive(
+                    startDate = habit.startDate,
+                    endDate = endDate,
+                    activeDays = habit.activeDays
+                )
+                activeDaysCount to (activeDaysCount * habit.targetPerPeriod)
+            }
             HabitPeriodType.WEEKLY -> {
                 val weeks = countWeeksInclusive(habit.startDate, endDate)
                 weeks to (weeks * habit.targetPerPeriod)

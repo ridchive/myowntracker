@@ -15,6 +15,7 @@ enum class SmartListType {
     TODAY,
     NEXT_7_DAYS,
     INBOX,
+    NOTES,
     ALL,
     COMPLETED,
     TRASH
@@ -39,6 +40,7 @@ data class RecurrenceRule(
 
 data class TaskFolder(
     val id: String = UUID.randomUUID().toString(),
+    val spaceId: String = DEFAULT_SPACE_ID,
     val name: String,
     val sortOrder: Int = 0,
     val isExpanded: Boolean = true,
@@ -49,9 +51,10 @@ data class TaskFolder(
 
 data class TaskList(
     val id: String = UUID.randomUUID().toString(),
+    val spaceId: String = DEFAULT_SPACE_ID,
     val folderId: String? = null,
     val name: String,
-    val colorHex: String = "#1E40AF",
+    val colorHex: String = "#7C74FF",
     val iconName: String = "list",
     val sortOrder: Int = 0,
     val createdAt: Long = System.currentTimeMillis(),
@@ -71,10 +74,13 @@ data class TaskSection(
 
 data class Task(
     val id: String = UUID.randomUUID().toString(),
+    val spaceId: String = DEFAULT_SPACE_ID,
     val listId: String? = null,
     val sectionId: String? = null,
     val title: String,
     val notes: String = "",
+    val isNote: Boolean = false,
+    val isPinned: Boolean = false,
     val priority: TaskPriority = TaskPriority.NONE,
     val dueDate: LocalDate? = null,
     val recurrenceRule: RecurrenceRule? = null,
@@ -101,6 +107,7 @@ data class Subtask(
 
 data class Tag(
     val id: String = UUID.randomUUID().toString(),
+    val spaceId: String = DEFAULT_SPACE_ID,
     val name: String,
     val colorHex: String = "#475569",
     val createdAt: Long = System.currentTimeMillis(),

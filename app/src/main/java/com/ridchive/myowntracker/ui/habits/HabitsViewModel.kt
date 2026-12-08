@@ -3,16 +3,20 @@ package com.ridchive.myowntracker.ui.habits
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ridchive.myowntracker.domain.calculator.PaceCalculator
+import com.ridchive.myowntracker.domain.model.DEFAULT_SPACE_ID
 import com.ridchive.myowntracker.domain.model.Habit
 import com.ridchive.myowntracker.domain.model.HabitInputType
 import com.ridchive.myowntracker.domain.model.HabitLog
 import com.ridchive.myowntracker.domain.model.HabitPaceSnapshot
 import com.ridchive.myowntracker.domain.repository.HabitRepository
+import com.ridchive.myowntracker.domain.repository.SpaceRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -48,7 +52,9 @@ data class HabitCardUiState(
 )
 
 data class HabitsUiState(
+    val activeSpaceId: String = DEFAULT_SPACE_ID,
     val today: LocalDate = LocalDate.now(),
+    val selectedDailyDate: LocalDate = LocalDate.now(),
     val subTab: HabitsSubTab = HabitsSubTab.ACTIVE,
     val zoomMode: HabitZoomMode = HabitZoomMode.WEEK,
     val selectedWeekStart: LocalDate = PaceCalculator.startOfWeek(LocalDate.now()),
@@ -62,12 +68,15 @@ data class HabitsUiState(
     val showHabitForm: Boolean = false
 )
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class HabitsViewModel @Inject constructor(
+    private val spaceRepository: SpaceRepository,
     private val habitRepository: HabitRepository
 ) : ViewModel() {
 
     private data class NavigationState(
+        val selectedDailyDate: LocalDate = LocalDate.now(),
         val subTab: HabitsSubTab = HabitsSubTab.ACTIVE,
         val zoomMode: HabitZoomMode = HabitZoomMode.WEEK,
         val selectedWeekStart: LocalDate = PaceCalculator.startOfWeek(LocalDate.now()),
@@ -82,12 +91,22 @@ class HabitsViewModel @Inject constructor(
     private val navState = MutableStateFlow(NavigationState())
     private val today: LocalDate = LocalDate.now()
 
+    private val activeSpaceIdFlow = spaceRepository.observeActiveSpaceId()
+
+    private val scopedHabitsFlow = activeSpaceIdFlow.flatMapLatest { spaceId ->
+        combine(
+            habitRepository.observeActiveHabits(today, spaceId),
+            habitRepository.observeCompletedHabits(today, spaceId)
+        ) { active, completed ->
+            Triple(spaceId, active, completed)
+        }
+    }
+
     val uiState: StateFlow<HabitsUiState> = combine(
-        habitRepository.observeActiveHabits(today),
-        habitRepository.observeCompletedHabits(today),
+        scopedHabitsFlow,
         habitRepository.observeAllHabitLogs(),
         navState
-    ) { active, completed, allLogs, nav ->
+    ) { (spaceId, active, completed), allLogs, nav ->
         val logsGrouped = allLogs.groupBy { it.habitId }
         val weekEnd = nav.selectedWeekStart.plusDays(6)
 
@@ -109,7 +128,9 @@ class HabitsViewModel @Inject constructor(
         }
 
         HabitsUiState(
+            activeSpaceId = spaceId,
             today = today,
+            selectedDailyDate = nav.selectedDailyDate,
             subTab = nav.subTab,
             zoomMode = nav.zoomMode,
             selectedWeekStart = nav.selectedWeekStart,
@@ -128,6 +149,18 @@ class HabitsViewModel @Inject constructor(
         initialValue = HabitsUiState(today = today)
     )
 
+    fun selectDailyDate(date: LocalDate) {
+        navState.update { it.copy(selectedDailyDate = date) }
+    }
+
+    fun shiftDailyWeek(deltaWeeks: Long) {
+        navState.update { it.copy(selectedDailyDate = it.selectedDailyDate.plusWeeks(deltaWeeks)) }
+    }
+
+    fun jumpDailyToToday() {
+        navState.update { it.copy(selectedDailyDate = LocalDate.now()) }
+    }
+
     fun selectSubTab(tab: HabitsSubTab) {
         navState.update { it.copy(subTab = tab) }
     }
@@ -144,6 +177,7 @@ class HabitsViewModel @Inject constructor(
         val now = LocalDate.now()
         navState.update {
             it.copy(
+                selectedDailyDate = now,
                 selectedWeekStart = PaceCalculator.startOfWeek(now),
                 selectedMonth = YearMonth.from(now),
                 selectedYear = now.year,
@@ -228,8 +262,9 @@ class HabitsViewModel @Inject constructor(
     }
 
     fun saveHabit(habit: Habit) {
+        val scoped = habit.copy(spaceId = uiState.value.activeSpaceId)
         viewModelScope.launch {
-            habitRepository.upsertHabit(habit)
+            habitRepository.upsertHabit(scoped)
             navState.update { it.copy(editingHabit = null, showHabitForm = false) }
         }
     }
@@ -245,11 +280,12 @@ class HabitsViewModel @Inject constructor(
             val now = LocalDate.now()
             val duplicated = habit.copy(
                 id = UUID.randomUUID().toString(),
+                spaceId = uiState.value.activeSpaceId,
                 name = "${habit.name} (Salinan)",
                 startDate = PaceCalculator.startOfWeek(now),
                 endDate = habit.endDate?.let {
                     val days = java.time.temporal.ChronoUnit.DAYS.between(habit.startDate, it)
-                    PaceCalculator.startOfWeek(now).plusDays(days)
+                    PaceCalculator.startOfWeek(now).plusDays(days.coerceAtLeast(6))
                 },
                 isArchived = false,
                 createdAt = System.currentTimeMillis(),
@@ -262,7 +298,6 @@ class HabitsViewModel @Inject constructor(
     fun deleteHabit(habitId: String) {
         viewModelScope.launch {
             habitRepository.softDeleteHabit(habitId)
-            navState.update { it.copy(editingHabit = null, showHabitForm = false) }
         }
     }
 }

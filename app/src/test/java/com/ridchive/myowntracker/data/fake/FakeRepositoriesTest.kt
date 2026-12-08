@@ -18,7 +18,7 @@ class FakeRepositoriesTest {
         val active = repo.observeActiveHabits(today).first()
         val completed = repo.observeCompletedHabits(today).first()
 
-        assertEquals(3, active.size)
+        assertEquals(4, active.size)
         assertEquals(1, completed.size)
 
         val targetDate = today.minusDays(1)

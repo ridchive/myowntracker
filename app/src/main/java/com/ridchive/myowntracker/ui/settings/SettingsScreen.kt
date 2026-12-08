@@ -36,8 +36,10 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -45,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ridchive.myowntracker.BuildConfig
+import com.ridchive.myowntracker.domain.model.BackupScope
 import com.ridchive.myowntracker.domain.model.ImportMode
 import com.ridchive.myowntracker.ui.theme.AppThemeMode
 import com.ridchive.myowntracker.ui.theme.TrackerTheme
@@ -65,6 +68,7 @@ fun SettingsScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
+    var pendingExportAll by remember { mutableStateOf(false) }
 
     LaunchedEffect(state.statusMessage) {
         state.statusMessage?.let { msg ->
@@ -79,7 +83,11 @@ fun SettingsScreen(
         if (uri != null) {
             scope.launch {
                 runCatching {
-                    val json = viewModel.generateExportJson()
+                    val json = if (pendingExportAll) {
+                        viewModel.generateAllSpacesExportJson()
+                    } else {
+                        viewModel.generateActiveSpaceExportJson()
+                    }
                     withContext(Dispatchers.IO) {
                         context.contentResolver.openOutputStream(uri)?.use { out ->
                             out.write(json.toByteArray(Charsets.UTF_8))
@@ -115,12 +123,13 @@ fun SettingsScreen(
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
-                title = { Text("Settings") },
+                title = { Text("Settings", fontWeight = FontWeight.Bold) },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
+                    containerColor = MaterialTheme.colorScheme.background
                 )
             )
         }
@@ -133,8 +142,8 @@ fun SettingsScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Theme Card
-            SettingsCard(title = "Tampilan & Tema") {
+            // Theme Card (Global)
+            SettingsCard(title = "Tampilan & Tema (Global)") {
                 val options = listOf(
                     AppThemeMode.SYSTEM to "Sistem",
                     AppThemeMode.LIGHT to "Terang",
@@ -152,43 +161,60 @@ fun SettingsScreen(
                 }
             }
 
-            // Offline Backup & Restore Card
+            // Offline Backup & Restore Card (Per Space & All Spaces)
             SettingsCard(title = "Backup & Restore Offline (JSON)") {
                 Text(
-                    text = "Simpan seluruh data Habits, Logs, Lists, Tasks, Subtasks, dan Tags ke 1 file .json di penyimpanan HP.",
+                    text = "Space aktif saat ini: ${state.activeSpaceName}. Kamu bisa mengekspor 1 Space saja atau seluruh Space.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                Button(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(50),
+                    onClick = {
+                        pendingExportAll = false
+                        val slug = state.activeSpaceName.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-')
+                        val fileName = "myowntracker-space-${slug.ifEmpty { "space" }}-${LocalDateTime.now().format(BACKUP_FILE_FMT)}.json"
+                        exportLauncher.launch(fileName)
+                    }
+                ) {
+                    Icon(Icons.Outlined.Upload, contentDescription = null)
+                    Text("  Export Space \"${state.activeSpaceName}\"")
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Button(
+                    OutlinedButton(
                         modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(50),
                         onClick = {
-                            val fileName = "myowntracker-backup-${LocalDateTime.now().format(BACKUP_FILE_FMT)}.json"
+                            pendingExportAll = true
+                            val fileName = "myowntracker-all-${LocalDateTime.now().format(BACKUP_FILE_FMT)}.json"
                             exportLauncher.launch(fileName)
                         }
                     ) {
                         Icon(Icons.Outlined.Upload, contentDescription = null)
-                        Text("  Export")
+                        Text(" Semua")
                     }
                     OutlinedButton(
                         modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(50),
                         onClick = {
                             importLauncher.launch(arrayOf("application/json", "text/plain"))
                         }
                     ) {
                         Icon(Icons.Outlined.Download, contentDescription = null)
-                        Text("  Import")
+                        Text(" Import")
                     }
                 }
             }
 
             // Domain Rules Reference Card
-            SettingsCard(title = "Aturan Kalender & Indikator") {
+            SettingsCard(title = "Aturan Kalender, Indikator & Trash") {
                 Text("• Awal pekan: Senin – Minggu", style = MaterialTheme.typography.bodyMedium)
                 Text("• Format durasi: jam.menit (mis. 2.30 + 1.47 = 4j 17m)", style = MaterialTheme.typography.bodyMedium)
+                Text("• Retensi Trash Space: 7 hari otomatis terhapus", style = MaterialTheme.typography.bodyMedium)
                 Text(
                     text = "• Hijau: >= 95% (On Track / Overflow > 100%)",
                     style = MaterialTheme.typography.bodyMedium,
@@ -214,7 +240,7 @@ fun SettingsScreen(
                     fontWeight = FontWeight.Medium
                 )
                 Text(
-                    text = "Skema database sync-ready (UUID + timestamps) untuk persiapan Cloud Sync di Phase 2.",
+                    text = "Arsitektur Multi-Space sync-ready (UUID + timestamps) untuk persiapan Cloud Sync di Phase 2.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -223,20 +249,40 @@ fun SettingsScreen(
     }
 
     state.pendingImportPreview?.let { preview ->
+        val isSingleSpace = preview.scope == BackupScope.SINGLE_SPACE
         AlertDialog(
             onDismissRequest = viewModel::dismissImportPreview,
-            title = { Text("Konfirmasi Import Backup") },
+            title = {
+                Text(if (isSingleSpace) "Import Space Backup" else "Import Semua Space")
+            },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("File backup valid (Schema v${preview.schemaVersion}):")
+                    Text(
+                        text = if (isSingleSpace) {
+                            "File backup 1 Space (${preview.spaceName ?: "Space"}) • Schema v${preview.schemaVersion}:"
+                        } else {
+                            "File backup ${preview.spaceCount} Space • Schema v${preview.schemaVersion}:"
+                        }
+                    )
                     Text("• ${preview.habitCount} Habits & ${preview.habitLogCount} Logs")
                     Text("• ${preview.listCount} Lists & ${preview.folderCount} Folders")
-                    Text("• ${preview.taskCount} Tasks, ${preview.subtaskCount} Subtasks, ${preview.tagCount} Tags")
+                    Text("• ${preview.taskCount} Tasks/Notes, ${preview.subtaskCount} Subtasks, ${preview.tagCount} Tags")
                 }
             },
             confirmButton = {
-                Button(onClick = { viewModel.confirmImport(ImportMode.REPLACE_ALL) }) {
-                    Text("Timpa & Restore")
+                if (isSingleSpace) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { viewModel.confirmImport(ImportMode.REPLACE_ACTIVE_SPACE) }) {
+                            Text("Timpa Aktif")
+                        }
+                        Button(onClick = { viewModel.confirmImport(ImportMode.CREATE_NEW_SPACE) }) {
+                            Text("Buat Space Baru")
+                        }
+                    }
+                } else {
+                    Button(onClick = { viewModel.confirmImport(ImportMode.REPLACE_ALL) }) {
+                        Text("Timpa Semua")
+                    }
                 }
             },
             dismissButton = {
@@ -255,7 +301,7 @@ private fun SettingsCard(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)

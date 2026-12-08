@@ -1,6 +1,7 @@
 package com.ridchive.myowntracker.data.fake
 
 import com.ridchive.myowntracker.domain.calculator.RecurrenceEngine
+import com.ridchive.myowntracker.domain.model.DEFAULT_SPACE_ID
 import com.ridchive.myowntracker.domain.model.FolderWithLists
 import com.ridchive.myowntracker.domain.model.RecurrenceFrequency
 import com.ridchive.myowntracker.domain.model.RecurrenceRule
@@ -13,6 +14,7 @@ import com.ridchive.myowntracker.domain.model.TaskList
 import com.ridchive.myowntracker.domain.model.TaskPriority
 import com.ridchive.myowntracker.domain.model.TaskSection
 import com.ridchive.myowntracker.domain.model.TaskWithDetails
+import com.ridchive.myowntracker.domain.model.WORK_SPACE_ID
 import com.ridchive.myowntracker.domain.repository.TaskRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -64,54 +66,61 @@ class FakeTaskRepository @Inject constructor() : TaskRepository {
 
     override fun observeTasksBySmartList(
         smartList: SmartListType,
-        today: LocalDate
+        today: LocalDate,
+        spaceId: String
     ): Flow<List<TaskWithDetails>> {
         val next7End = today.plusDays(6)
         return allDetailsFlow.map { details ->
+            val scoped = details.filter { it.task.spaceId == spaceId }
             when (smartList) {
-                SmartListType.TODAY -> details.filter { item ->
+                SmartListType.TODAY -> scoped.filter { item ->
                     val t = item.task
-                    !t.isTrashed && t.dueDate != null && !t.dueDate.isAfter(today)
+                    !t.isTrashed && !t.isNote && t.dueDate != null && !t.dueDate.isAfter(today)
                 }
-                SmartListType.NEXT_7_DAYS -> details.filter { item ->
+                SmartListType.NEXT_7_DAYS -> scoped.filter { item ->
                     val t = item.task
-                    !t.isTrashed && t.dueDate != null && !t.dueDate.isAfter(next7End)
+                    !t.isTrashed && !t.isNote && t.dueDate != null && !t.dueDate.isAfter(next7End)
                 }
-                SmartListType.INBOX -> details.filter { item ->
+                SmartListType.INBOX -> scoped.filter { item ->
                     val t = item.task
                     !t.isTrashed && t.listId == null
                 }
-                SmartListType.ALL -> details.filter { item ->
+                SmartListType.NOTES -> scoped.filter { item ->
+                    val t = item.task
+                    !t.isTrashed && t.isNote
+                }
+                SmartListType.ALL -> scoped.filter { item ->
                     !item.task.isTrashed
                 }
-                SmartListType.COMPLETED -> details.filter { item ->
-                    !item.task.isTrashed && item.task.isCompleted
+                SmartListType.COMPLETED -> scoped.filter { item ->
+                    !item.task.isTrashed && !item.task.isNote && item.task.isCompleted
                 }.sortedByDescending { it.task.completedAt ?: 0L }
-                SmartListType.TRASH -> details.filter { item ->
+                SmartListType.TRASH -> scoped.filter { item ->
                     item.task.isTrashed
                 }.sortedByDescending { it.task.trashedAt ?: 0L }
             }
         }
     }
 
-    override fun observeTasksByList(listId: String): Flow<List<TaskWithDetails>> {
+    override fun observeTasksByList(listId: String, spaceId: String): Flow<List<TaskWithDetails>> {
         return allDetailsFlow.map { details ->
-            details.filter { !it.task.isTrashed && it.task.listId == listId }
+            details.filter { !it.task.isTrashed && it.task.spaceId == spaceId && it.task.listId == listId }
         }
     }
 
-    override fun observeTasksByTag(tagId: String): Flow<List<TaskWithDetails>> {
+    override fun observeTasksByTag(tagId: String, spaceId: String): Flow<List<TaskWithDetails>> {
         return allDetailsFlow.map { details ->
             details.filter { item ->
-                !item.task.isTrashed && item.tags.any { it.id == tagId }
+                !item.task.isTrashed && item.task.spaceId == spaceId && item.tags.any { it.id == tagId }
             }
         }
     }
 
-    override fun observeFoldersWithLists(): Flow<List<FolderWithLists>> {
+    override fun observeFoldersWithLists(spaceId: String): Flow<List<FolderWithLists>> {
         return combine(foldersFlow, listsFlow) { folders, lists ->
-            val activeLists = lists.filter { it.deletedAt == null }.sortedBy { it.sortOrder }
-            folders.filter { it.deletedAt == null }
+            val activeLists = lists.filter { it.deletedAt == null && it.spaceId == spaceId }
+                .sortedBy { it.sortOrder }
+            folders.filter { it.deletedAt == null && it.spaceId == spaceId }
                 .sortedBy { it.sortOrder }
                 .map { folder ->
                     FolderWithLists(
@@ -122,9 +131,9 @@ class FakeTaskRepository @Inject constructor() : TaskRepository {
         }
     }
 
-    override fun observeUngroupedLists(): Flow<List<TaskList>> {
+    override fun observeUngroupedLists(spaceId: String): Flow<List<TaskList>> {
         return listsFlow.map { lists ->
-            lists.filter { it.deletedAt == null && it.folderId == null }
+            lists.filter { it.deletedAt == null && it.spaceId == spaceId && it.folderId == null }
                 .sortedBy { it.sortOrder }
         }
     }
@@ -136,9 +145,10 @@ class FakeTaskRepository @Inject constructor() : TaskRepository {
         }
     }
 
-    override fun observeTags(): Flow<List<Tag>> {
+    override fun observeTags(spaceId: String): Flow<List<Tag>> {
         return tagsFlow.map { tags ->
-            tags.filter { it.deletedAt == null }.sortedBy { it.name.lowercase() }
+            tags.filter { it.deletedAt == null && it.spaceId == spaceId }
+                .sortedBy { it.name.lowercase() }
         }
     }
 
@@ -177,6 +187,7 @@ class FakeTaskRepository @Inject constructor() : TaskRepository {
 
         tasksFlow.update { current ->
             val target = current.firstOrNull { it.id == taskId } ?: return@update current
+            if (target.isNote) return@update current
             if (completed && !target.isCompleted && target.recurrenceRule != null) {
                 val baseDate = target.dueDate ?: LocalDate.now()
                 val nextDate = RecurrenceEngine.nextDueDate(baseDate, target.recurrenceRule)
@@ -214,6 +225,33 @@ class FakeTaskRepository @Inject constructor() : TaskRepository {
         }
     }
 
+    override suspend fun convertTaskNoteMode(taskId: String, isNote: Boolean) {
+        val now = System.currentTimeMillis()
+        tasksFlow.update { current ->
+            current.map {
+                if (it.id == taskId) {
+                    it.copy(
+                        isNote = isNote,
+                        isCompleted = if (isNote) false else it.isCompleted,
+                        completedAt = if (isNote) null else it.completedAt,
+                        updatedAt = now
+                    )
+                } else {
+                    it
+                }
+            }
+        }
+    }
+
+    override suspend fun toggleTaskPin(taskId: String, pinned: Boolean) {
+        val now = System.currentTimeMillis()
+        tasksFlow.update { current ->
+            current.map {
+                if (it.id == taskId) it.copy(isPinned = pinned, updatedAt = now) else it
+            }
+        }
+    }
+
     override suspend fun moveTaskToTrash(taskId: String) {
         val now = System.currentTimeMillis()
         tasksFlow.update { current ->
@@ -241,11 +279,15 @@ class FakeTaskRepository @Inject constructor() : TaskRepository {
         }
     }
 
-    override suspend fun emptyTrash() {
+    override suspend fun emptyTrash(spaceId: String) {
         val now = System.currentTimeMillis()
         tasksFlow.update { current ->
             current.map {
-                if (it.isTrashed && it.deletedAt == null) it.copy(deletedAt = now, updatedAt = now) else it
+                if (it.spaceId == spaceId && it.isTrashed && it.deletedAt == null) {
+                    it.copy(deletedAt = now, updatedAt = now)
+                } else {
+                    it
+                }
             }
         }
     }
@@ -387,17 +429,30 @@ class FakeTaskRepository @Inject constructor() : TaskRepository {
         }
     }
 
-    internal fun currentFoldersCount(): Int = foldersFlow.value.count { it.deletedAt == null }
-    internal fun currentListsCount(): Int = listsFlow.value.count { it.deletedAt == null }
-    internal fun currentTasksCount(): Int = tasksFlow.value.count { it.deletedAt == null }
-    internal fun currentSubtasksCount(): Int = subtasksFlow.value.count { it.deletedAt == null }
-    internal fun currentTagsCount(): Int = tagsFlow.value.count { it.deletedAt == null }
+    internal fun currentFoldersCount(spaceId: String? = null): Int =
+        foldersFlow.value.count { it.deletedAt == null && (spaceId == null || it.spaceId == spaceId) }
+
+    internal fun currentListsCount(spaceId: String? = null): Int =
+        listsFlow.value.count { it.deletedAt == null && (spaceId == null || it.spaceId == spaceId) }
+
+    internal fun currentTasksCount(spaceId: String? = null): Int =
+        tasksFlow.value.count { it.deletedAt == null && (spaceId == null || it.spaceId == spaceId) }
+
+    internal fun currentSubtasksCount(spaceId: String? = null): Int {
+        if (spaceId == null) return subtasksFlow.value.count { it.deletedAt == null }
+        val spaceTaskIds = tasksFlow.value.filter { it.deletedAt == null && it.spaceId == spaceId }.map { it.id }.toSet()
+        return subtasksFlow.value.count { it.deletedAt == null && it.taskId in spaceTaskIds }
+    }
+
+    internal fun currentTagsCount(spaceId: String? = null): Int =
+        tagsFlow.value.count { it.deletedAt == null && (spaceId == null || it.spaceId == spaceId) }
 
     companion object {
-        const val FOLDER_WORK_ID = "seed-folder-work"
+        const val FOLDER_PERSONAL_ID = "seed-folder-personal"
         const val LIST_PROJECTS_ID = "seed-list-projects"
         const val LIST_LEARNING_ID = "seed-list-learning"
         const val LIST_PERSONAL_ID = "seed-list-personal"
+        const val LIST_WORK_SPRINT_ID = "seed-list-work-sprint"
 
         const val SECTION_BACKLOG_ID = "seed-sec-backlog"
         const val SECTION_IN_PROGRESS_ID = "seed-sec-in-progress"
@@ -405,38 +460,52 @@ class FakeTaskRepository @Inject constructor() : TaskRepository {
         const val TAG_PENTING_ID = "seed-tag-penting"
         const val TAG_CEPAT_ID = "seed-tag-cepat"
         const val TAG_BELANJA_ID = "seed-tag-belanja"
+        const val TAG_WORK_RELEASE_ID = "seed-tag-work-release"
 
         const val TASK_OVERDUE_ID = "seed-task-overdue"
         const val TASK_TODAY_HIGH_ID = "seed-task-today-high"
         const val TASK_TODAY_RECUR_ID = "seed-task-today-recur"
         const val TASK_NEXT_WEEK_ID = "seed-task-next-week"
         const val TASK_INBOX_ID = "seed-task-inbox"
+        const val NOTE_PINNED_ID = "seed-note-pinned"
+        const val TASK_WORK_1_ID = "seed-task-work-1"
 
         private fun seedFolders(): List<TaskFolder> = listOf(
-            TaskFolder(id = FOLDER_WORK_ID, name = "Kerja & Proyek", sortOrder = 0)
+            TaskFolder(id = FOLDER_PERSONAL_ID, spaceId = DEFAULT_SPACE_ID, name = "Pengembangan Diri", sortOrder = 0)
         )
 
         private fun seedLists(): List<TaskList> = listOf(
             TaskList(
                 id = LIST_PROJECTS_ID,
-                folderId = FOLDER_WORK_ID,
+                spaceId = DEFAULT_SPACE_ID,
+                folderId = FOLDER_PERSONAL_ID,
                 name = "MyOwnTracker App",
-                colorHex = "#1E40AF",
+                colorHex = "#7C74FF",
                 sortOrder = 0
             ),
             TaskList(
                 id = LIST_LEARNING_ID,
-                folderId = FOLDER_WORK_ID,
+                spaceId = DEFAULT_SPACE_ID,
+                folderId = FOLDER_PERSONAL_ID,
                 name = "Belajar & Riset",
                 colorHex = "#0D9488",
                 sortOrder = 1
             ),
             TaskList(
                 id = LIST_PERSONAL_ID,
+                spaceId = DEFAULT_SPACE_ID,
                 folderId = null,
                 name = "Pribadi",
                 colorHex = "#D97706",
                 sortOrder = 2
+            ),
+            TaskList(
+                id = LIST_WORK_SPRINT_ID,
+                spaceId = WORK_SPACE_ID,
+                folderId = null,
+                name = "Sprint Aktif",
+                colorHex = "#0EA5E9",
+                sortOrder = 0
             )
         )
 
@@ -446,35 +515,49 @@ class FakeTaskRepository @Inject constructor() : TaskRepository {
         )
 
         private fun seedTags(): List<Tag> = listOf(
-            Tag(id = TAG_PENTING_ID, name = "penting", colorHex = "#EF4444"),
-            Tag(id = TAG_CEPAT_ID, name = "cepat", colorHex = "#3B82F6"),
-            Tag(id = TAG_BELANJA_ID, name = "belanja", colorHex = "#16A34A")
+            Tag(id = TAG_PENTING_ID, spaceId = DEFAULT_SPACE_ID, name = "penting", colorHex = "#EF4444"),
+            Tag(id = TAG_CEPAT_ID, spaceId = DEFAULT_SPACE_ID, name = "cepat", colorHex = "#3B82F6"),
+            Tag(id = TAG_BELANJA_ID, spaceId = DEFAULT_SPACE_ID, name = "belanja", colorHex = "#16A34A"),
+            Tag(id = TAG_WORK_RELEASE_ID, spaceId = WORK_SPACE_ID, name = "release", colorHex = "#0EA5E9")
         )
 
         private fun seedTasks(): List<Task> {
             val today = LocalDate.now()
             return listOf(
                 Task(
+                    id = NOTE_PINNED_ID,
+                    spaceId = DEFAULT_SPACE_ID,
+                    listId = LIST_PERSONAL_ID,
+                    title = "Catatan Prinsip Harian",
+                    notes = "Fokus pada 3 prioritas utama setiap pagi sebelum membuka pesan.",
+                    isNote = true,
+                    isPinned = true,
+                    sortOrder = 0
+                ),
+                Task(
                     id = TASK_OVERDUE_ID,
+                    spaceId = DEFAULT_SPACE_ID,
                     listId = LIST_PERSONAL_ID,
                     title = "Bayar tagihan internet bulan ini",
                     notes = "Cek mutasi sebelum jatuh tempo",
                     priority = TaskPriority.HIGH,
                     dueDate = today.minusDays(2),
-                    sortOrder = 0
-                ),
-                Task(
-                    id = TASK_TODAY_HIGH_ID,
-                    listId = LIST_PROJECTS_ID,
-                    sectionId = SECTION_IN_PROGRESS_ID,
-                    title = "Review tampilan Habits Weekly Matrix",
-                    notes = "Pastikan warna hijau >= 95% dan input jam.menit nyaman dipakai.",
-                    priority = TaskPriority.HIGH,
-                    dueDate = today,
                     sortOrder = 1
                 ),
                 Task(
+                    id = TASK_TODAY_HIGH_ID,
+                    spaceId = DEFAULT_SPACE_ID,
+                    listId = LIST_PROJECTS_ID,
+                    sectionId = SECTION_IN_PROGRESS_ID,
+                    title = "Review tampilan Overview Heatmap",
+                    notes = "Pastikan mode Tahun muat 1 layar tanpa scroll horizontal.",
+                    priority = TaskPriority.HIGH,
+                    dueDate = today,
+                    sortOrder = 2
+                ),
+                Task(
                     id = TASK_TODAY_RECUR_ID,
+                    spaceId = DEFAULT_SPACE_ID,
                     listId = LIST_PERSONAL_ID,
                     title = "Evaluasi mingguan & rapikan Inbox",
                     priority = TaskPriority.MEDIUM,
@@ -482,39 +565,52 @@ class FakeTaskRepository @Inject constructor() : TaskRepository {
                     recurrenceRule = RecurrenceRule(
                         frequency = RecurrenceFrequency.WEEKLY,
                         interval = 1,
-                        daysOfWeek = setOf(7) // Every Sunday
+                        daysOfWeek = setOf(7)
                     ),
-                    sortOrder = 2
+                    sortOrder = 3
                 ),
                 Task(
                     id = TASK_NEXT_WEEK_ID,
+                    spaceId = DEFAULT_SPACE_ID,
                     listId = LIST_LEARNING_ID,
                     title = "Pelajari Jetpack Glance widget configuration",
                     priority = TaskPriority.LOW,
                     dueDate = today.plusDays(3),
-                    sortOrder = 3
+                    sortOrder = 4
                 ),
                 Task(
                     id = TASK_INBOX_ID,
+                    spaceId = DEFAULT_SPACE_ID,
                     listId = null,
                     title = "Beli kabel USB-C cadangan",
                     priority = TaskPriority.NONE,
                     dueDate = null,
-                    sortOrder = 4
+                    sortOrder = 5
+                ),
+                Task(
+                    id = TASK_WORK_1_ID,
+                    spaceId = WORK_SPACE_ID,
+                    listId = LIST_WORK_SPRINT_ID,
+                    title = "Siapkan dokumen rilis Space Kerja",
+                    notes = "Checklist QA dan release notes.",
+                    priority = TaskPriority.HIGH,
+                    dueDate = today,
+                    sortOrder = 0
                 )
             )
         }
 
         private fun seedSubtasks(): List<Subtask> = listOf(
             Subtask(taskId = TASK_TODAY_HIGH_ID, title = "Cek format 2.30 + 1.47 = 4j 17m", isCompleted = true, sortOrder = 0),
-            Subtask(taskId = TASK_TODAY_HIGH_ID, title = "Cek tap hari kelewat di pekan sebelumnya", isCompleted = false, sortOrder = 1),
-            Subtask(taskId = TASK_TODAY_HIGH_ID, title = "Verifikasi mode Bulan & Semester", isCompleted = false, sortOrder = 2)
+            Subtask(taskId = TASK_TODAY_HIGH_ID, title = "Cek tap hari kelewat di mode Pekan", isCompleted = false, sortOrder = 1),
+            Subtask(taskId = TASK_TODAY_HIGH_ID, title = "Verifikasi mode Bulan, Semester & Tahun", isCompleted = false, sortOrder = 2)
         )
 
         private fun seedTaskTags(): Map<String, List<String>> = mapOf(
             TASK_OVERDUE_ID to listOf(TAG_PENTING_ID),
             TASK_TODAY_HIGH_ID to listOf(TAG_PENTING_ID),
-            TASK_INBOX_ID to listOf(TAG_BELANJA_ID, TAG_CEPAT_ID)
+            TASK_INBOX_ID to listOf(TAG_BELANJA_ID, TAG_CEPAT_ID),
+            TASK_WORK_1_ID to listOf(TAG_WORK_RELEASE_ID)
         )
     }
 }

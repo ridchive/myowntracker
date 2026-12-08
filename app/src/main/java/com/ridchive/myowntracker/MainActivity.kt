@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ridchive.myowntracker.ui.MainViewModel
+import com.ridchive.myowntracker.ui.habits.DailyHabitsScreen
 import com.ridchive.myowntracker.ui.habits.HabitsScreen
 import com.ridchive.myowntracker.ui.navigation.MyOwnTrackerAppShell
 import com.ridchive.myowntracker.ui.settings.SettingsScreen
@@ -26,8 +27,24 @@ class MainActivity : ComponentActivity() {
 
             MyOwnTrackerTheme(themeMode = themeMode) {
                 MyOwnTrackerAppShell(
-                    habitsContent = { HabitsScreen() },
-                    tasksContent = { TasksScreen() },
+                    habitsContent = { spaceName, openSidebar ->
+                        DailyHabitsScreen(
+                            activeSpaceName = spaceName,
+                            onOpenSpaceSidebar = openSidebar
+                        )
+                    },
+                    overviewContent = { spaceName, openSidebar ->
+                        HabitsScreen(
+                            activeSpaceName = spaceName,
+                            onOpenSpaceSidebar = openSidebar
+                        )
+                    },
+                    tasksContent = { spaceState, spaceVm ->
+                        TasksScreen(
+                            spaceState = spaceState,
+                            spaceViewModel = spaceVm
+                        )
+                    },
                     settingsContent = { SettingsScreen() }
                 )
             }

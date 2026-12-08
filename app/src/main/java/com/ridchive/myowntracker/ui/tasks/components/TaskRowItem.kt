@@ -13,19 +13,18 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.RestoreFromTrash
-import androidx.compose.material.icons.rounded.ArrowDownward
-import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Event
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -34,6 +33,10 @@ import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,11 +49,13 @@ import com.ridchive.myowntracker.domain.model.RecurrenceFrequency
 import com.ridchive.myowntracker.domain.model.TaskPriority
 import com.ridchive.myowntracker.domain.model.TaskWithDetails
 import com.ridchive.myowntracker.ui.theme.TrackerTheme
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val TASK_DATE_FMT = DateTimeFormatter.ofPattern("d MMM", Locale("id", "ID"))
+private val TASK_DATE_FMT = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
 
 @Composable
 fun priorityColor(priority: TaskPriority): Color {
@@ -73,10 +78,10 @@ fun TickTickPriorityCheckbox(
     val ringColor = priorityColor(priority)
     Box(
         modifier = modifier
-            .size(22.dp)
-            .clip(CircleShape)
+            .size(20.dp)
+            .clip(RoundedCornerShape(6.dp))
             .background(if (checked) ringColor else Color.Transparent)
-            .border(width = 2.dp, color = ringColor, shape = CircleShape)
+            .border(width = 1.8.dp, color = ringColor, shape = RoundedCornerShape(6.dp))
             .clickable(onClick = onToggle),
         contentAlignment = Alignment.Center
     ) {
@@ -85,7 +90,7 @@ fun TickTickPriorityCheckbox(
                 imageVector = Icons.Rounded.Check,
                 contentDescription = "Selesai",
                 tint = Color.White,
-                modifier = Modifier.size(14.dp)
+                modifier = Modifier.size(13.dp)
             )
         }
     }
@@ -97,234 +102,260 @@ fun TaskRowItem(
     item: TaskWithDetails,
     today: LocalDate,
     isTrashView: Boolean,
-    showReorderControls: Boolean,
     onToggleComplete: () -> Unit,
+    onToggleSubtask: (String, Boolean) -> Unit,
     onClick: () -> Unit,
     onSwipeRescheduleTomorrow: () -> Unit,
     onSwipeTrash: () -> Unit,
-    onMoveUp: () -> Unit,
-    onMoveDown: () -> Unit,
     onRestore: () -> Unit,
     onDeleteForever: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var subtasksExpanded by remember(item.task.id) { mutableStateOf(false) }
+
     val rowContent: @Composable () -> Unit = {
         val task = item.task
-        val isOverdue = !task.isCompleted && task.dueDate != null && task.dueDate.isBefore(today)
+        val isOverdue = !task.isNote && !task.isCompleted && task.dueDate != null && task.dueDate.isBefore(today)
         val completedSubtasks = item.subtasks.count { it.isCompleted }
-        val hasRecurring = task.recurrenceRule != null &&
+        val hasRecurring = !task.isNote && task.recurrenceRule != null &&
             task.recurrenceRule.frequency != RecurrenceFrequency.NONE
 
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(MaterialTheme.colorScheme.surface)
+                .clickable(onClick = onClick)
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(enabled = !isTrashView, onClick = onClick)
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.Top,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                // Left: Note icon or Priority Checkbox (hidden in Trash)
                 if (!isTrashView) {
-                    TickTickPriorityCheckbox(
-                        priority = task.priority,
-                        checked = task.isCompleted,
-                        onToggle = onToggleComplete,
-                        modifier = Modifier.padding(top = 2.dp)
-                    )
+                    Box(modifier = Modifier.padding(top = 2.dp)) {
+                        if (task.isNote) {
+                            Icon(
+                                imageVector = Icons.Outlined.Description,
+                                contentDescription = "Note",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        } else {
+                            TickTickPriorityCheckbox(
+                                priority = task.priority,
+                                checked = task.isCompleted,
+                                onToggle = onToggleComplete
+                            )
+                        }
+                    }
                 }
 
                 Column(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
                     Text(
                         text = task.title,
                         style = MaterialTheme.typography.bodyLarge,
-                        textDecoration = if (task.isCompleted) TextDecoration.LineThrough else TextDecoration.None,
                         color = if (task.isCompleted) {
-                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
+                            MaterialTheme.colorScheme.onSurfaceVariant
                         } else {
                             MaterialTheme.colorScheme.onSurface
                         },
+                        textDecoration = if (task.isCompleted) TextDecoration.LineThrough else TextDecoration.None,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
 
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        task.dueDate?.let { due ->
-                            val dateLabel = when (due) {
-                                today -> "Hari Ini"
-                                today.plusDays(1) -> "Besok"
-                                today.minusDays(1) -> "Kemarin"
-                                else -> due.format(TASK_DATE_FMT)
-                            }
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    if (task.isNote) {
+                        val createdDate = remember(task.createdAt) {
+                            Instant.ofEpochMilli(task.createdAt)
+                                .atZone(ZoneId.systemDefault())
+                                .toLocalDate()
+                                .format(TASK_DATE_FMT)
+                        }
+                        val preview = task.notes.ifBlank { "" }
+                        Text(
+                            text = if (preview.isNotEmpty()) "Created $createdDate  $preview" else "Created $createdDate",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    } else {
+                        val hasMeta = task.dueDate != null || hasRecurring || item.subtasks.isNotEmpty() || item.tags.isNotEmpty()
+                        if (hasMeta) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
-                                Text(
-                                    text = dateLabel,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = if (isOverdue) {
-                                        TrackerTheme.colors.overdueRed
-                                    } else {
-                                        MaterialTheme.colorScheme.primary
+                                task.dueDate?.let { d ->
+                                    val dateText = when (d) {
+                                        today -> "Today"
+                                        today.plusDays(1) -> "Tomorrow"
+                                        else -> d.format(TASK_DATE_FMT)
                                     }
-                                )
+                                    Text(
+                                        text = dateText,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (isOverdue) TrackerTheme.colors.overdueRed
+                                        else MaterialTheme.colorScheme.primary
+                                    )
+                                }
                                 if (hasRecurring) {
                                     Icon(
                                         imageVector = Icons.Rounded.Repeat,
                                         contentDescription = "Berulang",
-                                        modifier = Modifier.size(12.dp),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                }
+                                if (item.subtasks.isNotEmpty()) {
+                                    Text(
+                                        text = "$completedSubtasks/${item.subtasks.size}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                item.tags.forEach { tag ->
+                                    Text(
+                                        text = "#${tag.name}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontSize = 11.sp,
+                                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)
                                     )
                                 }
                             }
                         }
+                    }
+                }
 
-                        if (item.subtasks.isNotEmpty()) {
-                            Text(
-                                text = "☑ $completedSubtasks/${item.subtasks.size}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-
-                        item.list?.let { list ->
-                            Text(
-                                text = list.name,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-
-                        item.tags.forEach { tag ->
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(4.dp))
-                                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                                    .padding(horizontal = 5.dp, vertical = 1.dp)
-                            ) {
-                                Text(
-                                    text = "#${tag.name}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontSize = 10.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
+                // Inline subtask expand chevron (clean, no cluttered up/down arrows)
+                if (!isTrashView && !task.isNote && item.subtasks.isNotEmpty()) {
+                    IconButton(
+                        onClick = { subtasksExpanded = !subtasksExpanded },
+                        modifier = Modifier.size(26.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (subtasksExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                            contentDescription = "Subtasks",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
                     }
                 }
 
                 if (isTrashView) {
                     Row {
-                        IconButton(onClick = onRestore, modifier = Modifier.size(36.dp)) {
-                            Icon(Icons.Outlined.RestoreFromTrash, contentDescription = "Pulihkan")
-                        }
-                        IconButton(onClick = onDeleteForever, modifier = Modifier.size(36.dp)) {
+                        IconButton(onClick = onRestore, modifier = Modifier.size(32.dp)) {
                             Icon(
-                                Icons.Outlined.DeleteOutline,
+                                imageVector = Icons.Outlined.RestoreFromTrash,
+                                contentDescription = "Pulihkan",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        IconButton(onClick = onDeleteForever, modifier = Modifier.size(32.dp)) {
+                            Icon(
+                                imageVector = Icons.Outlined.DeleteOutline,
                                 contentDescription = "Hapus permanen",
-                                tint = MaterialTheme.colorScheme.error
-                            )
-                        }
-                    }
-                } else if (showReorderControls && !task.isCompleted) {
-                    Row {
-                        IconButton(onClick = onMoveUp, modifier = Modifier.size(30.dp)) {
-                            Icon(
-                                Icons.Rounded.ArrowUpward,
-                                contentDescription = "Geser ke atas",
-                                modifier = Modifier.size(16.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        IconButton(onClick = onMoveDown, modifier = Modifier.size(30.dp)) {
-                            Icon(
-                                Icons.Rounded.ArrowDownward,
-                                contentDescription = "Geser ke bawah",
-                                modifier = Modifier.size(16.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     }
                 }
             }
-            HorizontalDivider(
-                modifier = Modifier.padding(start = 50.dp),
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
-            )
+
+            // Inline expandable subtasks list
+            if (!isTrashView && subtasksExpanded && item.subtasks.isNotEmpty()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 32.dp, top = 2.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    item.subtasks.forEach { sub ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onToggleSubtask(sub.id, !sub.isCompleted) },
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            TickTickPriorityCheckbox(
+                                priority = TaskPriority.NONE,
+                                checked = sub.isCompleted,
+                                onToggle = { onToggleSubtask(sub.id, !sub.isCompleted) },
+                                modifier = Modifier.size(17.dp)
+                            )
+                            Text(
+                                text = sub.title,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (sub.isCompleted) MaterialTheme.colorScheme.onSurfaceVariant
+                                else MaterialTheme.colorScheme.onSurface,
+                                textDecoration = if (sub.isCompleted) TextDecoration.LineThrough else TextDecoration.None
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 
     if (isTrashView) {
         Box(modifier = modifier) { rowContent() }
-    } else {
-        val dismissState = rememberSwipeToDismissBoxState(
-            confirmValueChange = { value ->
-                when (value) {
-                    SwipeToDismissBoxValue.StartToEnd -> {
-                        onSwipeRescheduleTomorrow()
-                        false // bounce back after rescheduling
-                    }
-                    SwipeToDismissBoxValue.EndToStart -> {
-                        onSwipeTrash()
-                        true
-                    }
-                    SwipeToDismissBoxValue.Settled -> false
-                }
-            }
-        )
-
-        SwipeToDismissBox(
-            state = dismissState,
-            modifier = modifier,
-            backgroundContent = {
-                val direction = dismissState.dismissDirection
-                val bgColor = when (direction) {
-                    SwipeToDismissBoxValue.StartToEnd -> MaterialTheme.colorScheme.primaryContainer
-                    SwipeToDismissBoxValue.EndToStart -> MaterialTheme.colorScheme.errorContainer
-                    SwipeToDismissBoxValue.Settled -> Color.Transparent
-                }
-                val alignment = when (direction) {
-                    SwipeToDismissBoxValue.StartToEnd -> Alignment.CenterStart
-                    else -> Alignment.CenterEnd
-                }
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(bgColor)
-                        .padding(horizontal = 20.dp),
-                    contentAlignment = alignment
-                ) {
-                    if (direction == SwipeToDismissBoxValue.StartToEnd) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(Icons.Rounded.Event, contentDescription = null)
-                            Text("Besok", style = MaterialTheme.typography.labelLarge)
-                        }
-                    } else if (direction == SwipeToDismissBoxValue.EndToStart) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Text("Hapus", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.error)
-                            Icon(Icons.Rounded.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
-                        }
-                    }
-                }
-            }
-        ) {
-            rowContent()
-        }
+        return
     }
+
+    val swipeState = rememberSwipeToDismissBoxState(
+        confirmValueChange = { value ->
+            when (value) {
+                SwipeToDismissBoxValue.StartToEnd -> {
+                    if (!item.task.isNote) onSwipeRescheduleTomorrow()
+                    false
+                }
+                SwipeToDismissBoxValue.EndToStart -> {
+                    onSwipeTrash()
+                    false
+                }
+                SwipeToDismissBoxValue.Settled -> false
+            }
+        }
+    )
+
+    SwipeToDismissBox(
+        state = swipeState,
+        modifier = modifier,
+        backgroundContent = {
+            val direction = swipeState.dismissDirection
+            val bgColor = when (direction) {
+                SwipeToDismissBoxValue.StartToEnd -> MaterialTheme.colorScheme.primary
+                SwipeToDismissBoxValue.EndToStart -> MaterialTheme.colorScheme.error
+                else -> Color.Transparent
+            }
+            val align = if (direction == SwipeToDismissBoxValue.StartToEnd) {
+                Alignment.CenterStart
+            } else {
+                Alignment.CenterEnd
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(bgColor)
+                    .padding(horizontal = 20.dp),
+                contentAlignment = align
+            ) {
+                if (direction == SwipeToDismissBoxValue.StartToEnd) {
+                    Icon(Icons.Rounded.Event, contentDescription = "Besok", tint = Color.White)
+                } else if (direction == SwipeToDismissBoxValue.EndToStart) {
+                    Icon(Icons.Rounded.Delete, contentDescription = "Trash", tint = Color.White)
+                }
+            }
+        },
+        content = { rowContent() }
+    )
 }
