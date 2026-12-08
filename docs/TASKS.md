@@ -1,6 +1,6 @@
 # Task Breakdown — MyOwnTracker (NgodingPakeAI Workflow)
 
-> **Source of Truth:** [PRD.md](./PRD.md)  
+> **Source of Truth:** [PRD.md](./PRD.md) & [UI_UX_FLOW.md](./UI_UX_FLOW.md)  
 > **Metodologi:** One task per loop • Phase → Layer (UI/Frontend-First dengan Mock → Local Data/Room → Widgets & Release) → Feature/Page → Atomic Task • Wajib berhenti di setiap **⛔ CHECKPOINT** untuk verifikasi pengguna sebelum lanjut ke layer berikutnya.
 
 ## Legenda Status
@@ -20,66 +20,63 @@
   - **Done when:** `./gradlew assembleDebug` sukses dan struktur package (`core`, `domain`, `data`, `ui`, `widget`) siap.
 - [x] **`p1/foundation/setup-theme-and-tokens`** — Buat Material 3 Theme (Light/Dark/System) + Design Tokens warna status Habit (Hijau `>=95%`, Kuning `70–94.9%`, Merah `<70%`) dan warna Priority TickTick (`HIGH` merah, `MEDIUM` kuning, `LOW` biru, `NONE` abu-abu).
   - **Done when:** `Theme.kt`, `Color.kt`, dan `Type.kt` tersedia dan terpakai di `MainActivity`.
-- [x] **`p1/foundation/define-domain-models-and-contracts`** — Definisikan seluruh Domain Models (sync-ready: UUID, `createdAt`, `updatedAt`, `deletedAt`) dan interface Repository (`HabitRepository`, `TaskRepository`, `BackupRepository`) sesuai [PRD Bagian 9 & 10](./PRD.md).
+- [x] **`p1/foundation/define-domain-models-and-contracts`** — Definisikan seluruh Domain Models (sync-ready: UUID, `createdAt`, `updatedAt`, `deletedAt`) dan interface Repository (`HabitRepository`, `TaskRepository`, `BackupRepository`) sesuai PRD v1.0.
   - **Done when:** Semua model & interface terkompilasi bersih tanpa ketergantungan ke Room.
 - [x] **`p1/foundation/implement-core-calculators-and-tests`** — Implementasikan pure Kotlin logic + Unit Tests:
   1. `DurationParser` (`jam.menit` ↔ total menit, mis. `2.30` + `1.47` = `257m` = `4j 17m`, validasi menit `00–59`).
   2. `PaceCalculator` (hitungan pekan Senin–Minggu, `full_target`, `running_target`, `pace_percentage` dengan dukungan overflow `>100%`, mapping status warna `>=95%` / `70–94.9%` / `<70%`).
   3. `RecurrenceEngine` (menghitung tanggal berikutnya untuk Daily, Weekly specific days, Monthly, Yearly, Custom).
-  - **Done when:** `./gradlew testDebugUnitTest` lulus 100% mencakup seluruh edge case PRD Bagian 11.
-- [x] **`p1/foundation/build-mock-repositories-with-seed`** — Buat `FakeHabitRepository`, `FakeTaskRepository`, dan `FakeBackupRepository` berbasis `MutableStateFlow` lengkap dengan seed data realistis (mis. *Tahajjud 3x/pekan*, *Produktif 10 jam/pekan selama 26 pekan*, *Baca Buku 300 halaman/bulan*, plus contoh Lists/Folders/Tasks/Subtasks ala TickTick) dan bind sementara via Hilt.
+  - **Done when:** `./gradlew testDebugUnitTest` lulus 100%.
+- [x] **`p1/foundation/build-mock-repositories-with-seed`** — Buat `FakeHabitRepository`, `FakeTaskRepository`, dan `FakeBackupRepository` berbasis `MutableStateFlow` lengkap dengan seed data realistis dan bind sementara via Hilt.
   - **Done when:** Semua flow UI bisa baca & mutasi data in-memory secara reaktif.
 
 ---
 
-### Layer 1: Frontend / UI-First (Compose Screens — Backed by Mock Data)
+### Layer 1: Frontend / UI-First Awal (v1.0 Baseline — Selesai)
 
-> **Aturan Layer 1:** Fokus 100% pada UI, state management, interaksi pengguna, dan kelengkapan UX terhadap `Fake*Repository`. Jangan sentuh Room DAO atau Glance Widget dulu di layer ini.
+> **Catatan:** Layer 1 baseline (3-tab v1.0) sudah selesai dikerjakan dan diuji via APK debug. Berdasarkan review UI/UX pengguna, arsitektur ditingkatkan ke **v1.1 (Multi-Space, 4-Tab, Frequency `DAILY M–S`, Heatmap Simpel, & Clean TickTick Tasks)** pada **Layer 1.5** di bawah sebelum masuk ke Layer 2 (Room DB).
 
-#### Feature: `navigation`
-- [x] **`p1/navigation/build-app-shell-bottom-bar`** — Buat Bottom Navigation Bar dengan 3 tab yang sepenuhnya terpisah: **`Habits`** | **`Tasks`** | **`Settings`** beserta Compose Navigation Graph.
-  - **Done when:** Pindah antar 3 tab lancar, state masing-masing tab terjaga, tanpa tab gabungan.
+#### Feature: `navigation`, `habits-overview`, `habits-zoom-and-completed`, `tasks-core`, `tasks-detail-and-org`, `settings-ui`
+- [x] **`p1/navigation/build-app-shell-bottom-bar`** — Baseline 3-tab Bottom Navigation Bar.
+- [x] **`p1/habits-overview/build-habit-pace-indicator-component`** — Komponen reusable `HabitPaceBadge`.
+- [x] **`p1/habits-overview/build-weekly-matrix-view`** — Layar matriks mingguan Habit.
+- [x] **`p1/habits-overview/build-habit-quick-input-dialog`** — Dialog `HabitQuickInputDialog`.
+- [x] **`p1/habits-overview/build-habit-create-edit-form`** — Form `HabitFormSheet` baseline.
+- [x] **`p1/habits-zoom-and-completed/build-monthly-calendar-heatmap`** — Mode zoom `Bulan` baseline.
+- [x] **`p1/habits-zoom-and-completed/build-semester-and-year-heatmap`** — Mode zoom `Semester` & `Tahun` baseline.
+- [x] **`p1/habits-zoom-and-completed/build-completed-habits-summary-tab`** — Sub-tab `Completed / Archived` baseline.
+- [x] **`p1/tasks-core/build-tasks-drawer-and-smart-lists`** — Drawer & Smart Lists TickTick baseline.
+- [x] **`p1/tasks-core/build-task-list-views-and-priority-checkbox`** — Daftar task + Priority checkbox berwarna.
+- [x] **`p1/tasks-core/build-task-quick-add-sheet`** — Sheet Quick Add baseline.
+- [x] **`p1/tasks-core/build-task-sort-reorder-and-swipe`** — Sort, Reorder, & Swipe Actions + Undo.
+- [x] **`p1/tasks-detail-and-org/build-task-detail-and-subtasks-screen`** — `TaskDetailSheet` + Subtasks CRUD.
+- [x] **`p1/tasks-detail-and-org/build-list-sections-folders-tags-dialogs`** — `TaskOrgDialog` (Folder, List, Section, Tag).
+- [x] **`p1/settings-ui/build-settings-and-backup-screen`** — `SettingsScreen` baseline.
 
-#### Feature: `habits-overview`
-- [x] **`p1/habits-overview/build-habit-pace-indicator-component`** — Buat komponen reusable `HabitPaceBadge` yang merender format `[ tercapai / target berjalan (xxx%) | total target ]` (atau tanpa `| total target` untuk ongoing) lengkap dengan warna teks & progress bar Hijau/Kuning/Merah dan dukungan overflow `>100%`.
-  - **Done when:** Komponen tampil rapi di preview untuk ketiga warna, ongoing, bounded, dan kondisi `>100%`.
-- [x] **`p1/habits-overview/build-weekly-matrix-view`** — Buat layar utama tab `Habits` mode default **`Pekan`** (Weekly Matrix): header navigasi pekan (`< Pekan N (Sen–Min) >`, tombol `Hari Ini`, swipe/scroll pilih pekan bebas), daftar kartu habit dengan `HabitPaceBadge`, progres pekan terpilih, dan 7 sel hari (`Sen–Min`) yang bisa di-tap.
-  - **Done when:** User dapat scroll ke pekan lalu/mendatang, tap sel hari `CHECKLIST` langsung toggle, dan melihat warna & angka berubah reaktif.
-- [x] **`p1/habits-overview/build-habit-quick-input-dialog`** — Buat `HabitQuickInputDialog` (Compose Dialog) yang muncul saat tap sel hari (termasuk hari kelewat) pada habit `NUMERIC` atau `DURATION`: input angka dengan satuan kustom, atau input `Jam : Menit` / parser `2.30` + validasi error menit `>=60`, tombol simpan, tambah, dan hapus log (`0`).
-  - **Done when:** Mengisi/mengedit hari kelewat memperbarui total, `running_target` %, dan sel matriks seketika.
-- [x] **`p1/habits-overview/build-habit-create-edit-form`** — Buat layar/sheet Tambah & Edit Habit: Nama, Deskripsi, Warna/Ikon, Pilihan Tipe Input (`Checklist` | `Input Angka + Satuan Custom` | `Input Durasi Jam.Menit`), Periode (`Pekan` / `Bulan` / `Total`), Nilai Target, Opsi Target Minimal Harian, Start Date, dan Optional End Date (toggle Ongoing vs Bounded) + live preview kalkulasi `Target Penuh`.
-  - **Done when:** User bisa membuat, mengedit, mengarsipkan, dan menghapus habit dengan validasi form lengkap.
+---
 
-#### Feature: `habits-zoom-and-completed`
-- [x] **`p1/habits-zoom-and-completed/build-monthly-calendar-heatmap`** — Implementasikan mode zoom **`Bulan`** di tab `Habits`: navigasi `< Bulan Tahun >`, kalender heatmap per habit dengan gradasi intensitas warna, tap tanggal mana saja untuk toggle/edit hari yang kelewat.
-  - **Done when:** Switch dari `Pekan` ke `Bulan` mulus dan tap tanggal memanggil quick toggle / `HabitQuickInputDialog`.
-- [x] **`p1/habits-zoom-and-completed/build-semester-and-year-heatmap`** — Implementasikan mode zoom **`Semester`** (6 bulan: Sem 1 / Sem 2) dan **`Tahun`** dengan GitHub-style contribution heatmap per habit, ringkasan capaian periode, dan tap sel tanggal untuk popup detail + tombol edit.
-  - **Done when:** Segmented control `Pekan | Bulan | Semester | Tahun` bekerja penuh tanpa lag.
-- [x] **`p1/habits-zoom-and-completed/build-completed-habits-summary-tab`** — Buat sub-tab **`Completed / Archived`** di dalam tab `Habits` menampilkan kartu summary lengkap (rentang tanggal, total tercapai vs target penuh, % akhir berwarna, rata-rata/pekan, pekan terbaik, mini heatmap, aksi Reopen/Duplicate/Delete).
-  - **Done when:** Habit yang melewati `end_date` atau diarsipkan muncul di tab `Completed` dengan summary akurat.
+### Layer 1.5: Refactor Multi-Space, 4-Tab UI & Clean TickTick UX (v1.1 — Mock Data)
 
-#### Feature: `tasks-core`
-- [x] **`p1/tasks-core/build-tasks-drawer-and-smart-lists`** — Buat struktur layar tab `Tasks` dengan Navigation Drawer khas TickTick: Smart Lists (**Today**, **Next 7 Days**, **Inbox**, **All**, **Completed**, **Trash**) + section **Folders & Lists** (expand/collapse) + section **Tags** + tombol kelola Folder/List/Tag.
-  - **Done when:** Drawer membuka mulus, badge jumlah task tampil di setiap item, dan pemilihan view mengganti daftar task.
-- [x] **`p1/tasks-core/build-task-list-views-and-priority-checkbox`** — Buat tampilan list task untuk semua Smart Lists (termasuk section **Overdue** merah di `Today`, grouping per tanggal di `Next 7 Days`, serta tombol Restore/Empty di `Trash`) dengan **checkbox lingkaran berwarna sesuai Priority** (Merah/Kuning/Biru/Abu-abu), badge subtask (`2/5`), badge tag, dan tanggal jatuh tempo.
-  - **Done when:** Tap checkbox langsung mencentang task (dan pada recurring task terlihat instance berikutnya muncul), Overdue terpisah jelas.
-- [x] **`p1/tasks-core/build-task-quick-add-sheet`** — Buat FAB `+` dan **Quick Add Bottom Sheet** ala TickTick: autofocus judul task + chip cepat untuk `Due Date`, `Priority`, `List`, `Tags`, dan `Recurring`.
-  - **Done when:** Menambah task baru dari view mana saja (default mewarisi tanggal/list view aktif) terasa cepat dalam 2–3 tap.
-- [x] **`p1/tasks-core/build-task-sort-reorder-and-swipe`** — Implementasikan menu Sort (`Manual`, `Due Date`, `Priority`, `Title`), toggle `Show/Hide Completed`, **Drag-and-Drop manual reorder**, dan **Swipe Actions** (geser untuk Reschedule Date atau Move to Trash + Undo Snackbar).
-  - **Done when:** Semua aksi sort, toggle completed, drag reorder, dan swipe bekerja mulus tanpa konflik gestur.
+> **Aturan Layer 1.5:** Tetap 100% Frontend-First menggunakan `Fake*Repository`. Jangan sentuh Room DAO atau Glance Widget dulu sebelum Checkpoint 1.5 disetujui.
 
-#### Feature: `tasks-detail-and-org`
-- [x] **`p1/tasks-detail-and-org/build-task-detail-and-subtasks-screen`** — Buat layar/sheet Detail Task: edit judul, catatan multiline, pilih List & Section, Due Date & Recurring Rule picker (Daily/Weekly hari tertentu/Monthly/Yearly/Custom), Priority picker, multi-Tag picker, serta **Subtasks CRUD** (tambah, centang, edit, hapus).
-  - **Done when:** Semua properti task & subtask dapat diubah dan langsung tercermin di list.
-- [x] **`p1/tasks-detail-and-org/build-list-sections-folders-tags-dialogs`** — Buat dialog manajemen untuk membuat/edit/hapus **Folders**, **Lists** (nama, warna, ikon), **Sections** di dalam List (header section collapsible + tambah task per section), dan **Tags**.
-  - **Done when:** Struktur Folder → List → Section dan Tag bekerja utuh ala TickTick.
+#### Feature: `space-and-ux-upgrade`
+- [ ] **`p1/space/add-space-and-daily-frequency-domain`** — Tambah model `Space` (termasuk `isArchived`, `archivedAt`, `isTrashed`, `trashedAt` + logic auto-purge 7 hari), tambahkan `spaceId` pada seluruh entitas (`Habit`, `TaskFolder`, `TaskList`, `Task`, `Tag`), tambahkan `activeDays` (`M T W T F S S`) & `HabitPeriodType.DAILY` pada `Habit` beserta update `PaceCalculator` + unit tests, tambahkan `isNote` & `isPinned` pada `Task` dan `SmartListType.NOTES`, definisikan `SpaceRepository` + perbarui kontrak `HabitRepository`, `TaskRepository`, `BackupRepository` (Per Space & Semua Space), serta update `Fake*Repository` dengan seed 2 contoh Space (*Pribadi* & *Kerja*).
+  - **Done when:** `./gradlew testDebugUnitTest` lulus 100% termasuk unit test `DAILY` dengan hari greyed-out dan auto-purge Space 7 hari.
+- [ ] **`p1/space/build-4tab-shell-and-space-sidebar`** — Perbarui `MyOwnTrackerAppShell` menjadi **4 tab Bottom Navigation** (`Habits`, `Overview`, `Tasks`, `Settings`), bangun **Space Sidebar (TickTick-style Navigation Drawer)** yang dapat diakses dari TopAppBar (`Habits`, `Overview`, `Tasks`), Dialog CRUD Space (nama, deskripsi, warna, ikon), serta layar/sheet **Archived Spaces** (Unarchive) dan **Trash Spaces** (sisa hari auto-purge 7 hari, Restore, dan **Buang Langsung** dengan konfirmasi; mencegah hapus/arsip Space aktif terakhir).
+  - **Done when:** Pindah antar Space langsung mengisolasi data 100% dan manajemen Archive/Trash Space berjalan mulus.
+- [ ] **`p1/space/build-daily-habits-tab-and-clean-form`** — Bangun **Tab `Habits` (Harian)** dengan strip tanggal 7 hari (`Mon–Sun` + `< Hari Ini >`), daftar habit aktif hari terpilih, section collapsible **`"Tidak Dijadwalkan Hari Ini"`** untuk habit `DAILY` yang hari ini greyed-out, serta refactor **`HabitFormSheet`** ke layout kartu ringkas ala TickTick (Card `Frequency`: `DAILY M T W T F S S` / `WEEKLY` / `MONTHLY` / `TOTAL` + baris `Goal >`, `Start Date >`, `End Date / Forever >`).
+  - **Done when:** Check-in harian cepat dalam 1–2 tap, hari libur `DAILY` tampil rapi ter-collapse, dan form buat habit tidak penuh sesak.
+- [ ] **`p1/space/build-simplified-overview-heatmaps`** — Bangun **Tab `Overview`** (`Active` & `Completed`): mode `Pekan` tetap **editable** (tap sel hari toggle/dialog); mode `Bulan`, `Semester`, dan `Tahun` dibuat **murni non-interaktif (read-only)** dengan layout heatmap simpel: header kiri `[ Judul ]` — kanan `[ Periode singkat, mis. "Sept" ]`, header bulan `Mon Tue Wed Thu Fri Sat Sun`, sel `CHECKLIST` hanya kotak warna/kosong **tanpa ikon `✓`** (sel `NUMERIC`/`DURATION` tetap boleh angka/durasi), hari libur `DAILY` arsir/samar, baris `tercapai / target | total target` **di bawah heatmap**, dan **Heatmap Tahun muat 100% dalam 1 layar tanpa horizontal scroll**.
+  - **Done when:** Semua 4 mode zoom `Overview` tampil bersih sesuai spesifikasi dan Heatmap Tahun muat penuh tanpa scroll horizontal.
+- [ ] **`p1/space/upgrade-tasks-clean-ui-notes-and-space-backup`** — Upgrade Tab `Tasks` & Tab `Settings`:
+  1. Refactor `TaskQuickAddSheet` menjadi **Compact Quick Add Bar** ala TickTick (input `"What would you like to do?"` + 1 baris ikon popover: `📅 Date`, `🚩 Priority`, `🏷️ Tag`, `📥 List`, `••• More` berisi `Convert to Note`).
+  2. Tambah fitur **Convert to Note** / **Convert to Task** (item Note tanpa checkbox + Smart List `Notes`), **Pin Task/Note** (kartu `Pinned` di atas list), kartu Section collapsible yang lega, serta **Expand/Collapse Subtasks inline** (`4/6 v`) langsung di baris task (hilangkan tombol panah `↑↓` yang penuh).
+  3. Integrasikan Space Switcher ke bagian atas Sidebar `Tasks`.
+  4. Perbarui `SettingsScreen` untuk **Export Space Aktif**, **Export Semua Space**, dan **Import JSON** dengan pilihan *Buat sebagai Space Baru* (default) vs *Timpa Space Aktif*.
+  - **Done when:** `./gradlew assembleDebug` sukses dan seluruh alur v1.1 dapat diuji klik-klik di APK debug.
 
-#### Feature: `settings-ui`
-- [x] **`p1/settings-ui/build-settings-and-backup-screen`** — Buat layar tab `Settings`: pilihan Tema (`System` / `Light` / `Dark`), section Backup & Restore (`Export JSON` & `Import JSON` dengan dialog preview konfirmasi), serta ringkasan aturan aplikasi (Senin–Minggu, threshold warna `>=95%`).
-  - **Done when:** Ganti tema langsung berefek ke seluruh UI dan alur tombol Export/Import tersambung ke `BackupRepository`.
-
-> ### ⛔ CHECKPOINT 1 — Verifikasi Layer 1 (Frontend/UI Complete dengan Mock Data)
-> **STOP DI SINI!** Laporkan ke pengguna: *"✅ Layer 1 (Seluruh UI Habits, Tasks ala TickTick, dan Settings) selesai dengan mock data — silakan build debug `.apk` dan klik-klik alurnya terlebih dahulu."*  
+> ### ⛔ CHECKPOINT 1.5 — Verifikasi Layer 1.5 (UI v1.1 Multi-Space & Clean TickTick UX Complete)
+> **STOP DI SINI!** Laporkan ke pengguna: *"✅ Layer 1.5 (Multi-Space + Archive/7-day Trash, 4-Tab UI, Frequency Daily M–S, Heatmap Simpel Fit-Width, Clean TickTick Tasks + Notes/Pinned/Inline Subtasks, & Per-Space Backup UI) selesai dengan mock data — silakan build debug `.apk` dan verifikasi alurnya."*  
 > **Tunggu pengguna mengatakan `"lanjut"` sebelum mulai Layer 2.**
 
 ---
@@ -87,45 +84,45 @@
 ### Layer 2: Local Data Persistence (Room SQLite Sync-Ready & Backup)
 
 #### Feature: `database`
-- [ ] **`p1/database/create-room-entities-and-database`** — Buat seluruh Room Entities (`HabitEntity`, `HabitLogEntity`, `TaskFolderEntity`, `TaskListEntity`, `TaskSectionEntity`, `TaskEntity`, `SubtaskEntity`, `TagEntity`, `TaskTagCrossRef`) dengan UUID, `created_at`, `updated_at`, `deleted_at`, Unique Index `(habit_id, log_date)`, serta `AppDatabase`.
+- [ ] **`p1/database/create-room-entities-and-database`** — Buat seluruh Room Entities (`SpaceEntity`, `HabitEntity` dengan `space_id` & `active_days`, `HabitLogEntity`, `TaskFolderEntity`, `TaskListEntity`, `TaskSectionEntity`, `TaskEntity` dengan `space_id`, `is_note`, `is_pinned`, `SubtaskEntity`, `TagEntity`, `TaskTagCrossRef`) dengan UUID, `created_at`, `updated_at`, `deleted_at`, Unique Index `(habit_id, log_date)` dan `(space_id, LOWER(name))`, serta `AppDatabase`.
   - **Done when:** Schema Room ter-generate bersih (`ksp` sukses) dan cocok 100% dengan ERD di [PRD Bagian 9](./PRD.md).
-- [ ] **`p1/database/implement-habit-dao-and-repository`** — Implementasikan `HabitDao` + `RoomHabitRepository` (termasuk query rentang tanggal untuk Pekan/Bulan/Semester/Tahun, upsert log, soft delete, archive, dan trigger refresh widget).
-  - **Done when:** Instrumentation/unit test DAO & repository untuk Habit lulus.
-- [ ] **`p1/database/implement-task-dao-and-repository`** — Implementasikan `TaskDao` + `RoomTaskRepository` (Smart Lists queries: Today+Overdue, Next 7 Days, Inbox, All, Completed, Trash; Folders/Lists/Sections/Tags; Subtasks; transaksi `toggleTaskCompletion` yang mengintegrasikan `RecurrenceEngine`; manual reorder; restore/permanent delete).
-  - **Done when:** Semua fitur TickTick berjalan persisten dengan Room.
-- [ ] **`p1/database/implement-json-backup-and-restore`** — Implementasikan `JsonBackupRepository` menggunakan `kotlinx.serialization` + Android SAF (`ACTION_CREATE_DOCUMENT` & `ACTION_OPEN_DOCUMENT`), validasi schema version, preview jumlah record, dan transaksi restore atomik di Room.
-  - **Done when:** Export → hapus data → Import mengembalikan 100% Habits, Logs, Lists, Tasks, Subtasks, dan Tags.
-- [ ] **`p1/database/wire-hilt-room-and-theme-datastore`** — Ganti binding Hilt dari `Fake*Repository` ke `Room*Repository` dan simpan preferensi tema menggunakan Jetpack DataStore Preferences.
-  - **Done when:** Data tetap tersimpan saat aplikasi ditutup paksa & dibuka kembali; `Fake*Repository` tetap dipertahankan hanya untuk Compose Preview & Unit Tests.
+- [ ] **`p1/database/implement-space-and-habit-dao-and-repository`** — Implementasikan `SpaceDao` + `RoomSpaceRepository` (termasuk Archive, Trash, Restore, Buang Langsung, dan `purgeExpiredTrashedSpaces` 7 hari) serta `HabitDao` + `RoomHabitRepository` (query ter-scope `space_id`, rentang tanggal untuk Daily/Pekan/Bulan/Semester/Tahun, upsert log, archive, soft delete, dan trigger refresh widget).
+  - **Done when:** Unit/DAO tests untuk Space & Habit lulus.
+- [ ] **`p1/database/implement-task-dao-and-repository`** — Implementasikan `TaskDao` + `RoomTaskRepository` (ter-scope `space_id`; Smart Lists: Today+Overdue, Next 7 Days, Inbox, `Notes`, All, Completed, Trash; Folders/Lists/Sections/Tags; `is_note` & `is_pinned`; Subtasks; transaksi `toggleTaskCompletion` dengan `RecurrenceEngine`; manual reorder; restore/permanent delete).
+  - **Done when:** Semua fitur TickTick berjalan persisten per Space dengan Room.
+- [ ] **`p1/database/implement-json-backup-and-restore`** — Implementasikan `JsonBackupRepository` menggunakan `kotlinx.serialization` + Android SAF (`ACTION_CREATE_DOCUMENT` & `ACTION_OPEN_DOCUMENT`), mendukung **Export Space Aktif**, **Export Semua Space**, deteksi otomatis tipe file saat Import, validasi schema version, preview jumlah record, dan transaksi restore atomik di Room (termasuk regenerasi UUID saat `CREATE_NEW_SPACE`).
+  - **Done when:** Export 1 Space → Import sebagai Space Baru maupun Full Export → Import memulihkan 100% data.
+- [ ] **`p1/database/wire-hilt-room-and-theme-datastore`** — Ganti binding Hilt dari `Fake*Repository` ke `Room*Repository` dan simpan preferensi tema serta `activeSpaceId` terakhir menggunakan Jetpack DataStore Preferences.
+  - **Done when:** Data & Space aktif tetap tersimpan saat aplikasi ditutup paksa & dibuka kembali; `Fake*Repository` tetap dipertahankan hanya untuk Compose Preview & Unit Tests.
 
-> ### ⛔ CHECKPOINT 2 — Verifikasi Layer 2 (Full Offline Persistence & Backup)
-> **STOP DI SINI!** Laporkan ke pengguna: *"✅ Layer 2 (Room Database Sync-Ready + JSON Backup/Restore) selesai — semua data sekarang tersimpan permanen offline. Silakan test buat habit/task, tutup app, dan coba export/import."*  
+> ### ⛔ CHECKPOINT 2 — Verifikasi Layer 2 (Full Offline Persistence & Per-Space Backup)
+> **STOP DI SINI!** Laporkan ke pengguna: *"✅ Layer 2 (Room Database Sync-Ready Multi-Space + JSON Backup/Restore Per Space & Semua Space) selesai — semua data sekarang tersimpan permanen offline. Silakan test buat Space/habit/task, tutup app, dan coba export/import."*  
 > **Tunggu pengguna mengatakan `"lanjut"` sebelum mulai Layer 3.**
 
 ---
 
-### Layer 3: Interactive Home Screen Widgets (Jetpack Glance) & Release APK
+### Layer 3: Interactive Home Screen Widgets (Jetpack Glance — Pin per Space) & Release APK
 
 #### Feature: `widget-infra`
-- [ ] **`p1/widget-infra/setup-glance-and-widget-updater`** — Setup Jetpack Glance dependencies, `WidgetUpdater` (refresh otomatis semua Habit Widgets & Task Widgets tiap ada perubahan DB), serta tema warna Glance (Light/Dark + Hijau/Kuning/Merah + warna Priority).
-  - **Done when:** Infrastruktur Glance terkompilasi dan `WidgetUpdater` terhubung di `RoomHabitRepository` & `RoomTaskRepository`.
+- [ ] **`p1/widget-infra/setup-glance-and-widget-updater`** — Setup Jetpack Glance dependencies, penyimpanan konfigurasi `space_id` per `appWidgetId`, `WidgetUpdater` (refresh otomatis semua Habit Widgets & Task Widgets tiap ada perubahan DB), serta tema warna Glance (Light/Dark + Hijau/Kuning/Merah + warna Priority).
+  - **Done when:** Infrastruktur Glance terkompilasi dan `WidgetUpdater` terhubung di `RoomSpaceRepository`, `RoomHabitRepository`, & `RoomTaskRepository`.
 
 #### Feature: `widget-habits`
 - [ ] **`p1/widget-habits/build-habit-quick-input-overlay-activity`** — Buat `HabitQuickInputDialogActivity` (tema transparan / `Theme.Translucent`, `excludeFromRecents="true"`) yang dipanggil dari Habit Widget untuk input cepat `NUMERIC` / `DURATION (jam.menit)` tanpa membuka full app, langsung simpan ke Room dan refresh widget.
   - **Done when:** Activity tampil sebagai pop-up mini bersih di atas launcher home screen dan langsung memperbarui widget setelah disimpan.
-- [ ] **`p1/widget-habits/build-habit-daily-checklist-widget`** — Buat **Habit Daily & Checklist Widget** (`4x2`/`4x3` resizable): tap item `CHECKLIST` langsung toggle via Glance `ActionCallback`; tap item `NUMERIC`/`DURATION` membuka `HabitQuickInputDialogActivity`.
-  - **Done when:** Widget bisa dipasang di home screen, checklist toggle langsung berubah tanpa buka app, dan input angka via dialog mini bekerja.
-- [ ] **`p1/widget-habits/build-habit-weekly-heatmap-widget`** — Buat **Habit Weekly Heatmap Widget** (`4x2`/`4x3`): menampilkan daftar habit + 7 sel `Sen–Min` pekan berjalan + badge target berjalan `[xx%]` berwarna; tap sel/habit membuka dialog mini input/edit.
-  - **Done when:** Heatmap pekan berjalan & persentase tampil akurat dan tersinkron otomatis.
-- [ ] **`p1/widget-habits/build-habit-pace-progress-widget`** — Buat **Habit Pace / Target Berjalan Widget** (`2x2`/`4x2`) beserta Configuration Activity (pilih 1 atau beberapa habit) menampilkan `[ tercapai / target berjalan (%) | total target ]` dengan progress bar berwarna.
-  - **Done when:** User dapat memasang widget khusus untuk habit target pilihannya.
+- [ ] **`p1/widget-habits/build-habit-daily-checklist-widget`** — Buat **Habit Daily & Checklist Widget** (`4x2`/`4x3` resizable) + Configuration Activity (pilih **1 Target Space**): tap item `CHECKLIST` langsung toggle via Glance `ActionCallback`; tap item `NUMERIC`/`DURATION` membuka `HabitQuickInputDialogActivity`.
+  - **Done when:** Widget bisa dipasang per Space di home screen, checklist toggle langsung berubah tanpa buka app, dan input angka via dialog mini bekerja.
+- [ ] **`p1/widget-habits/build-habit-weekly-heatmap-widget`** — Buat **Habit Weekly Heatmap Widget** (`4x2`/`4x3`) + pilih Space: menampilkan daftar habit + 7 sel `Mon–Sun` pekan berjalan + badge target berjalan `[xx%]` berwarna; tap sel/habit membuka dialog mini input/edit.
+  - **Done when:** Heatmap pekan berjalan & persentase tampil akurat sesuai Space yang di-pin.
+- [ ] **`p1/widget-habits/build-habit-pace-progress-widget`** — Buat **Habit Pace / Target Berjalan Widget** (`2x2`/`4x2`) beserta Configuration Activity (pilih **1 Target Space** + 1 atau beberapa habit) menampilkan `[ tercapai / target berjalan (%) | total target ]` dengan progress bar berwarna.
+  - **Done when:** User dapat memasang widget khusus untuk habit target pilihannya di Space tertentu.
 
 #### Feature: `widget-tasks`
-- [ ] **`p1/widget-tasks/build-task-quick-add-overlay-activity`** — Buat `TaskQuickAddDialogActivity` (transparan di atas home screen) untuk tambah task baru atau edit cepat task (judul, due date, priority, list, tags) langsung dari To-Do Widget.
-  - **Done when:** Simpan dari dialog mini langsung menambahkan task ke Room dan memperbarui widget.
-- [ ] **`p1/widget-tasks/build-ticktick-task-list-widget`** — Buat **TickTick-Style Task List Widget** (`4x2`/`4x4` resizable) + Configuration Activity (pilih sumber: `Today`, `Next 7 Days`, `Inbox`, atau `List tertentu`), direct checkbox berwarna sesuai Priority, badge tanggal/Overdue merah, tombol `+` di header → `TaskQuickAddDialogActivity`, dan tap task → edit cepat.
-  - **Done when:** Centang task & tambah task dari home screen terasa responsif ala TickTick dan terpisah penuh dari Habit Widget.
-- [ ] **`p1/widget-tasks/build-task-quick-add-and-weekly-strip-widgets`** — Buat **Quick Add Task Shortcut Widget (`1x1`)** dan **Weekly Task Strip Widget (`4x1`/`4x2`)** (jumlah task Sen–Min).
+- [ ] **`p1/widget-tasks/build-task-quick-add-overlay-activity`** — Buat `TaskQuickAddDialogActivity` (transparan di atas home screen, bergaya Compact Quick Add) untuk tambah task/note baru atau edit cepat langsung ke Space milik widget tersebut.
+  - **Done when:** Simpan dari dialog mini langsung menambahkan task ke Room pada Space yang benar dan memperbarui widget.
+- [ ] **`p1/widget-tasks/build-ticktick-task-list-widget`** — Buat **TickTick-Style Task List Widget** (`4x2`/`4x4` resizable) + Configuration Activity (pilih **1 Target Space** + sumber: `Today`, `Next 7 Days`, `Inbox`, `Notes`, atau `List tertentu`), direct checkbox berwarna sesuai Priority, badge tanggal/Overdue merah, tombol `+` di header → `TaskQuickAddDialogActivity`, dan tap task → edit cepat.
+  - **Done when:** Centang task & tambah task dari home screen terasa responsif ala TickTick dan dapat dipasang berdampingan untuk Space berbeda.
+- [ ] **`p1/widget-tasks/build-task-quick-add-and-weekly-strip-widgets`** — Buat **Quick Add Task Shortcut Widget (`1x1`)** (pin ke 1 Space) dan **Weekly Task Strip Widget (`4x1`/`4x2`)** (jumlah task `Mon–Sun` pada Space terpilih).
   - **Done when:** Kedua widget tambahan muncul di picker Android dan berfungsi penuh.
 
 #### Feature: `release-verification`
@@ -133,7 +130,7 @@
   - **Done when:** `./gradlew testDebugUnitTest lint assembleDebug assembleRelease` sukses 100% dan file `.apk` siap di-install ke HP Android.
 
 > ### ⛔ CHECKPOINT 3 — Phase 1 Complete!
-> **STOP DI SINI!** Laporkan ke pengguna: *"✅ Phase 1 Selesai! File `.apk` offline-first dengan Habits, Tasks ala TickTick, JSON Backup, dan semua Interactive Widgets siap dicoba di HP."*
+> **STOP DI SINI!** Laporkan ke pengguna: *"✅ Phase 1 Selesai! File `.apk` offline-first Multi-Space dengan Habits, Overview, Tasks & Notes ala TickTick, JSON Backup Per Space, dan semua Interactive Widgets siap dicoba di HP."*
 
 ---
 
@@ -141,7 +138,7 @@
 
 - `p2/backend/design-sync-api-and-auth` — Setup backend API (Supabase atau Laravel + MySQL) dengan endpoint delta sync berbasis `updated_at` & UUID.
 - `p2/android-sync/implement-workmanager-sync-queue` — Tambah `SyncState` lokal & `WorkManager` background sync (HP ↔ Cloud) dengan conflict resolution.
-- `p2/web/build-web-dashboard` — Bangun Web App untuk akses & manajemen Habits + To-Do dari laptop.
+- `p2/web/build-web-dashboard` — Bangun Web App untuk akses & manajemen Multi-Space Habits + To-Do dari laptop.
 - `p2/notifications/implement-local-reminders` — Tambah notifikasi lokal pengingat Habit & Due Date Task.
 - `p2/focus/build-pomodoro-linked-to-duration-habits` — Focus/Pomodoro timer yang hasilnya bisa langsung dicatat ke habit `DURATION`.
 
@@ -149,5 +146,5 @@
 
 ## PHASE 3 — Multi-Account & Cross-Platform *(Future Roadmap — Locked)*
 
-- `p3/accounts/multi-account-and-workspace-switcher` — Dukungan multi-akun & isolasi database lokal per akun.
+- `p3/accounts/multi-account-and-workspace-switcher` — Dukungan multi-akun & kolaborasi Space.
 - `p3/ios/evaluate-ios-and-widgetkit` — Implementasi klien iOS & WidgetKit jika diperlukan di masa depan.
